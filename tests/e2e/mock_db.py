@@ -41,8 +41,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/viewer/offer':
             with L:
                 if not S['session']: return self.send(400, {'message': 'no session'})
-                S['sig'].append({'id': len(S['sig']) + 1, 'viewer': body['viewer'], 'from_agent': False, 'kind': 'offer', 'body': body['body']})
-            return self.send(200, {})
+                i = len(S['sig']) + 1
+                S['sig'].append({'id': i, 'viewer': body['viewer'], 'from_agent': False, 'kind': 'offer', 'body': body['body']})
+            return self.send(200, {'id': i})   # like insert(…).select('id') on the real table
         if u.path == '/test/alert':   # a second car (no app behind it) raises an alert, as migration 59 stores it
             import datetime
             with L: S['ghost'] = {'alert_level': body['level'], 'alert_text': body['text'], 'alert_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}

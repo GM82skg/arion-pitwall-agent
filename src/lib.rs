@@ -2,6 +2,7 @@ pub mod alerts;
 pub mod compare;
 pub mod config;
 pub mod hub;
+pub mod journal;
 pub mod keystore;
 pub mod lmu;
 pub mod local;

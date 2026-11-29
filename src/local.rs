@@ -1,6 +1,7 @@
 //! "My dashboard": the driver's own dashboard, served by this app on this PC only.
 //!   http://127.0.0.1:<port>/        the dashboard page (built into the app)
 //!   http://127.0.0.1:<port>/events  live data as Server-Sent Events: "fast" (base64 binary frames) and "slow" (JSON)
+//! v0.1.29: a page that connects to /events first gets the session's catch-up (journal.rs), then the live data.
 //! Listens on 127.0.0.1 only (never the network) and answers only requests addressed to 127.0.0.1/localhost,
 //! so a web page elsewhere can't read it. No database, no login, doesn't count toward the 5 coaches.
 
@@ -25,11 +26,13 @@ pub struct Local {
     pub tx: broadcast::Sender<Msg>,
     pub port: Arc<AtomicU16>,
     pub watching: Arc<AtomicUsize>,
+    /// v0.1.29: the session log, for the catch-up a page gets when it connects
+    pub journal: Arc<std::sync::OnceLock<crate::journal::Shared>>,
 }
 
 impl Local {
     pub fn new() -> Self {
-        Local { tx: broadcast::channel(256).0, port: Arc::new(AtomicU16::new(0)), watching: Arc::new(AtomicUsize::new(0)) }
+        Local { tx: broadcast::channel(256).0, port: Arc::new(AtomicU16::new(0)), watching: Arc::new(AtomicUsize::new(0)), journal: Arc::new(std::sync::OnceLock::new()) }
     }
     pub fn watching(&self) -> usize {
         self.watching.load(Ordering::Relaxed)
@@ -127,6 +130,12 @@ pub async fn serve(local: Local) {
                 let _ = sock.set_nodelay(true);
                 let mut rx = local.tx.subscribe();
                 local.watching.fetch_add(1, Ordering::Relaxed);
+                let parts = local.journal.get().map(|j| j.lock().unwrap().parts()).unwrap_or_default();
+                let mut gone = false;
+                for p in parts {
+                    if sock.write_all(format!("event: slow\ndata: {p}\n\n").as_bytes()).await.is_err() { gone = true; break }
+                }
+                if gone { local.watching.fetch_sub(1, Ordering::Relaxed); return }
                 loop {
                     let m = match tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv()).await {
                         Ok(Ok(m)) => match m { Msg::Fast(b) => format!("event: fast\ndata: {}\n\n", b64(&b)), Msg::Slow(j) => format!("event: slow\ndata: {j}\n\n") },

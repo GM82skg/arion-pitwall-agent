@@ -34,6 +34,8 @@ struct Viewer {
 #[derive(Clone, Default)]
 pub struct Hub {
     viewers: Arc<Mutex<HashMap<String, Viewer>>>,
+    /// v0.1.29: the session log, sent as the catch-up when a coach's slow channel opens
+    pub journal: Arc<std::sync::OnceLock<crate::journal::Shared>>,
 }
 
 struct Handler {
@@ -85,7 +87,16 @@ impl PeerConnectionEventHandler for Handler {
         tokio::spawn(async move {
             while let Some(ev) = dc.poll().await {
                 match ev {
-                    DataChannelEvent::OnOpen => hub.set_open(&viewer, fast, true),
+                    DataChannelEvent::OnOpen => {
+                        hub.set_open(&viewer, fast, true);
+                        // v0.1.29: the session so far, before the live data (reliable and ordered, in ~16 KB parts)
+                        if !fast {
+                            let parts = hub.journal.get().map(|j| j.lock().unwrap().parts()).unwrap_or_default();
+                            for p in parts {
+                                let _ = dc.try_send_text(&p).await;
+                            }
+                        }
+                    }
                     DataChannelEvent::OnClose => {
                         // the coach closed the page or left: free their place at once
                         hub.set_open(&viewer, fast, false);

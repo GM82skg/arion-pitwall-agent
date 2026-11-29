@@ -40,6 +40,11 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 - The app sends telemetry only to coaches with pit wall access, directly from your PC to theirs (WebRTC).
 - Your laps, and the best lap of each other car in your class, are saved on your own PC for lap comparisons
   (folder `ARION Pit Wall\laps` in your AppData). They are not uploaded by this version.
+- Since v0.1.29 each session also has a small log on your PC (folder `ARION Pit Wall\sessions` in your AppData):
+  your car's laps, stops, penalties, settings changes and the flags in full, plus the latest 10 laps of every other car.
+  When a dashboard is reloaded, or a coach opens it later, it gets the session so far from this log, so Events and the
+  laps table are still there. A new track, session type, server or car, or a session restart, starts a new log.
+  About 0.2 MB for a 24-hour race; logs older than 30 days are deleted automatically. Not uploaded anywhere.
 - No SteamID, no IP address, no game files are stored by ARION. As with any direct connection, your PC and the
   coach's PC see each other's internet address while connected.
 
@@ -82,6 +87,12 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 πρόσβαση στο pit wall (WebRTC)· όσο είναι συνδεδεμένοι, οι δύο υπολογιστές βλέπουν ο ένας τη διεύθυνση internet
 του άλλου, όπως σε κάθε απευθείας σύνδεση. Οι γύροι σου, και ο καλύτερος γύρος κάθε άλλου αυτοκινήτου της κατηγορίας σου, αποθηκεύονται στον υπολογιστή σου για
 συγκρίσεις (φάκελος `ARION Pit Wall\laps` στο AppData)· αυτή η έκδοση δεν τους ανεβάζει πουθενά. Η ARION δεν αποθηκεύει SteamID, διεύθυνση IP ή αρχεία του παιχνιδιού.
+Από την v0.1.29 κάθε session έχει και ένα μικρό αρχείο καταγραφής στον υπολογιστή σου (φάκελος `ARION Pit Wall\sessions`
+στο AppData): οι γύροι, τα pit stops, οι ποινές, οι αλλαγές ρυθμίσεων του αυτοκινήτου σου και οι σημαίες ολόκληρα, και οι
+τελευταίοι 10 γύροι κάθε άλλου αυτοκινήτου. Όταν το dashboard ανανεωθεί ή ένας προπονητής το ανοίξει αργότερα, παίρνει από
+εκεί το session ως τώρα, οπότε τα Events και ο πίνακας γύρων δεν χάνονται. Άλλη πίστα, άλλο είδος session, άλλος server ή
+άλλο αυτοκίνητο, ή restart του session, ξεκινούν νέο αρχείο. Περίπου 0,2 MB για αγώνα 24 ωρών· όσα είναι παλαιότερα από 30
+ημέρες σβήνονται αυτόματα. Δεν ανεβαίνουν πουθενά.
 
 **Άνοιγμα του dashboard μου**: δείχνει το δικό σου αυτοκίνητο σε αυτόν τον υπολογιστή (χάρτης, πεντάλ, ελαστικά,
 κίνηση) στον browser — π.χ. σε δεύτερη οθόνη. Λειτουργεί μόνο σε αυτόν τον υπολογιστή, χωρίς σύνδεση λογαριασμού, και
@@ -99,7 +110,7 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 - Command line (tests and demos): `--key arion_tk_… --fake` streams a fake car (`--fake-speed 10`, `--fake-penalties`,
   `--fake-settings`); `--update` and `--check-updates` do what the window's «Update now» and the tray's «Check for
   updates» do.
-- `PROTOCOL.md`: exactly what is sent (car frame with acceleration since v0.1.28; TC1/TC2/TC3 since v0.1.27).
+- `PROTOCOL.md`: exactly what is sent (session catch-up `hist` since v0.1.29; car frame with acceleration since v0.1.28; TC1/TC2/TC3 since v0.1.27).
   `THIRD-PARTY.md`: third-party notices. `assets/dashboard.html` is the pit wall dashboard built in for «My dashboard».
 - Releases: push a tag `vX.Y.Z`; GitHub builds, tests and publishes the exe with its SHA-256.
 

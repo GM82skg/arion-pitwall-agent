@@ -38,10 +38,14 @@ fn set(status: &Arc<Mutex<Status>>, f: impl FnOnce(&mut Status)) {
 /// Runs until `stop` is set. Never panics on network errors: it reports them and retries.
 pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<Mutex<Status>>, report: Arc<Mutex<Report>>, local: crate::local::Local, stop: Arc<AtomicBool>, demo: bool) {
     let hub = Hub::new();
+    // v0.1.29: the session log (own car in full, rivals' latest 10 laps), also the catch-up for pages that connect
+    let journal: crate::journal::Shared = Arc::new(Mutex::new(crate::journal::Journal::new(crate::keystore::dir().join("sessions"))));
+    let _ = hub.journal.set(journal.clone());
+    let _ = local.journal.set(journal.clone());
 
     // Telemetry: read the game at 100 Hz (so the report can see LMU's own update rate), send at most
     // FAST_HZ fast frames, only when the game produced new data. Cars 10 Hz, slow data SLOW_HZ.
-    let (hub_t, status_t, stop_t, report_t, door_t) = (hub.clone(), status.clone(), stop.clone(), report.clone(), door.clone());
+    let (hub_t, status_t, stop_t, report_t, door_t, journal_t) = (hub.clone(), status.clone(), stop.clone(), report.clone(), door.clone(), journal.clone());
     tokio::spawn(crate::local::serve(local.clone()));
     // LMU's web data (forecast, pit stop estimate, wear and damage): only asked while someone watches
     let live = rest::Live::default();
@@ -72,7 +76,8 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
             set(&status_t, |s| s.lmu = on_track);
             let Some(o) = snap else { continue };
             report_t.lock().unwrap().observe(&o);
-            recorder.observe(&o);
+            let stem = journal_t.lock().unwrap().stem().map(|x| x.to_string());
+            recorder.observe(&o, stem.as_deref());
             pens.observe(&o);
             let verdicts = compare.observe(&o);
             // car tab alerts (migration 59): one short message per event; errors are ignored (older database)
@@ -85,12 +90,44 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
                 let r = report_t.clone();
                 tokio::task::spawn_blocking(move || { let p = rest::probe(rest::BASE); r.lock().unwrap().add_rest(p); });
             }
+            // the slow message (2 Hz): built whether anyone watches or not, because the session log needs it
+            let mut slow_out: Option<String> = None;
+            let mut fresh: Vec<String> = Vec::new();
+            if on_track && last_slow.elapsed() >= Duration::from_secs_f64(1.0 / config::SLOW_HZ as f64) {
+                last_slow = Instant::now();
+                if let Some(mut j) = protocol::slow_json_with(&o, &live.snapshot()) {
+                    // v0.1.16: this app's version and a newer one if there is one, so coaches see «update available»
+                    j["app"] = serde_json::json!({ "v": config::VERSION, "new": crate::update::available().map(|r| r.version) });
+                    // v0.1.26: per car, the penalties still to serve in LMU's words (oldest first); «Penalty» = type unknown
+                    if let Some(g) = j["grid"].as_array_mut() {
+                        for c in g.iter_mut() {
+                            let name = c["name"].as_str().unwrap_or("").to_string();
+                            c["pens"] = serde_json::json!(pens.of(&name));
+                        }
+                    }
+                    // v0.1.29: the session log; a new session → every page watching gets a fresh catch-up first
+                    let mut jr = journal_t.lock().unwrap();
+                    if jr.observe(&j, &o) {
+                        fresh = jr.parts();
+                    }
+                    drop(jr);
+                    slow_out = Some(j.to_string());
+                }
+            }
             let viewers = hub_t.connected();
             report_t.lock().unwrap().viewers(viewers);
             let mine = local.watching();
             live_on.store(viewers + mine > 0 && on_track, Ordering::Relaxed);
             if viewers == 0 && mine == 0 {
                 continue;
+            }
+            for t in &fresh {
+                local.send(crate::local::Msg::Slow(t.clone()));
+                hub_t.send_slow(t).await;
+            }
+            if let Some(t) = &slow_out {
+                local.send(crate::local::Msg::Slow(t.clone()));
+                hub_t.send_slow(t).await;
             }
             if let Some((_, v)) = protocol::player(&o) {
                 let et = v.mElapsedTime;
@@ -130,23 +167,6 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
                 let t = v.to_string();
                 local.send(crate::local::Msg::Slow(t.clone()));
                 hub_t.send_slow(&t).await;
-            }
-            if last_slow.elapsed() >= Duration::from_secs_f64(1.0 / config::SLOW_HZ as f64) {
-                last_slow = Instant::now();
-                if let Some(mut j) = protocol::slow_json_with(&o, &live.snapshot()) {
-                    // v0.1.16: this app's version and a newer one if there is one, so coaches see «update available»
-                    j["app"] = serde_json::json!({ "v": config::VERSION, "new": crate::update::available().map(|r| r.version) });
-                    // v0.1.26: per car, the penalties still to serve in LMU's words (oldest first); «Penalty» = type unknown
-                    if let Some(g) = j["grid"].as_array_mut() {
-                        for c in g.iter_mut() {
-                            let name = c["name"].as_str().unwrap_or("").to_string();
-                            c["pens"] = serde_json::json!(pens.of(&name));
-                        }
-                    }
-                    let t = j.to_string();
-                    local.send(crate::local::Msg::Slow(t.clone()));
-                    hub_t.send_slow(&t).await;
-                }
             }
         }
     });

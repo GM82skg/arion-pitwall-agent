@@ -32,7 +32,10 @@ input{font:inherit;color:var(--tx);background:#0E0F11;border:1px solid var(--ln)
 .zm{display:inline-flex;align-items:center}.zm button{padding:4px 9px;border-radius:0}.zm button:first-child{border-radius:6px 0 0 6px}.zm button:last-child{border-radius:0 6px 6px 0}.zm #zmV{min-width:54px;font-family:var(--mono);font-size:12px;margin:0 -1px}
 body.phone .zm,body.obs .zm{display:none}
 /* v0.1.16: one settings icon at the top right holds zoom, panels and reset */
-#gear{display:inline-flex;align-items:center;justify-content:center;padding:4px 7px}#gear svg{width:18px;height:18px;display:block}#gear.on{border-color:var(--y);color:var(--y);background:#3A3000}
+#gear,#info{display:inline-flex;align-items:center;justify-content:center;padding:4px 7px}#gear svg,#info svg{width:18px;height:18px;display:block}#gear.on,#info.on{border-color:var(--y);color:var(--y);background:#3A3000}
+/* v0.1.26: ⓘ before the ⚙: who built it, the source code, the licence (George, 29 Nov) */
+.infopop{width:330px;max-width:calc(100vw - 16px);gap:3px;line-height:1.45}.infopop .ih{font-weight:600;color:var(--tx)}.infopop .ih .m{font-weight:400;font-size:12px;margin-left:6px}
+.infopop .il{font-size:12px;color:var(--mu);margin-top:7px}.infopop a{color:var(--c);text-decoration:none;overflow-wrap:anywhere}.infopop a:hover{text-decoration:underline}.infopop .lic{font-size:12px}
 .setpop{width:250px}.setpop>b{display:block;font-size:12px;color:var(--mu);font-weight:500;margin:8px 0 5px}.setpop>b:first-child{margin-top:0}.setpop .zm{display:inline-flex}
 .setpop .setsep{border-top:1px solid var(--ln);margin:9px 0 8px}.setpop #lreset,.setpop #sout{width:100%}
 /* v0.1.18: Sign out lives in the ⚙ menu (no stray clicks next to the gear); phones have no ⚙, so they keep it in the top bar */
@@ -144,6 +147,9 @@ table.t{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12
 .psets{grid-template-columns:repeat(3,1fr);row-gap:8px}
 .sv{display:inline-block;padding:0 5px;margin-left:-5px;border-radius:4px}
 .sv.chg{animation:chg 5s linear forwards}
+/* v0.1.25 (George, 25 Nov): TC1 TC2 TC3 ABS Map values centred under their titles (the cell is as wide as its title or value,
+   still at the column's left); Bias F:R as before */
+.sets>.cen{display:grid;justify-content:start;justify-items:center}.sets>.cen .sv{margin:0 -5px}   /* the box's side padding doesn't widen the cell */
 @keyframes chg{0%,80%{background:var(--c);color:#0E1A1F}100%{background:transparent;color:inherit}}
 .tyres{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .tyre{border-radius:6px;padding:7px 9px;background:#1E2A1F;font-family:var(--mono);font-size:13px}
@@ -160,7 +166,7 @@ table.t{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12
 /* ---------- phone (v0.1.6): one topic per screen, tab bar at the bottom ---------- */
 body.phone #app{padding:0;gap:0;height:100dvh}
 body.phone .top{border-radius:0;border-width:0 0 1px;padding:calc(6px + env(safe-area-inset-top)) 12px 8px;gap:8px}
-body.phone .top .sep,body.phone #gear{display:none}
+body.phone .top .sep,body.phone #gear{display:none}body.phone #info{order:4;padding:3px 6px}body.phone #info svg{width:16px;height:16px}
 body.phone .brand{flex:1 1 100%;justify-content:center;padding:2px 0 4px}body.phone .wm{height:22px}body.phone .brand .bt{height:22px}body.phone .brand b{font-size:13px;line-height:13px}body.phone .brand #bver{font-size:9px;line-height:9px}
 body.phone #sess{order:2;font-size:12px;flex:1 1 auto;min-width:0}body.phone #link{order:3;font-size:12px}body.phone #out{order:4}
 body.phone #out{padding:3px 8px;font-size:12px}
@@ -243,6 +249,7 @@ body.phone .strat{left:8px;right:8px;width:auto}
     <div id="tabs" class="tabs"></div>
     <span class="sep"></span>
     <span id="link" class="m mu"></span>
+    <button id="info" aria-haspopup="dialog" aria-expanded="false" aria-label="About ARION Pit Wall" title="About: who built it, source code, licence"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></button>
     <button id="gear" aria-haspopup="dialog" aria-expanded="false" aria-label="Settings" title="Settings: zoom, panels, layout"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19.26 10.56 L21.53 10.87 L21.53 13.13 L19.26 13.44 L18.15 16.11 L19.54 17.94 L17.94 19.54 L16.11 18.15 L13.44 19.26 L13.13 21.53 L10.87 21.53 L10.56 19.26 L7.89 18.15 L6.06 19.54 L4.46 17.94 L5.85 16.11 L4.74 13.44 L2.47 13.13 L2.47 10.87 L4.74 10.56 L5.85 7.89 L4.46 6.06 L6.06 4.46 L7.89 5.85 L10.56 4.74 L10.87 2.47 L13.13 2.47 L13.44 4.74 L16.11 5.85 L17.94 4.46 L19.54 6.06 L18.15 7.89 Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <button id="out">Sign out</button>
   </div>
@@ -253,7 +260,7 @@ body.phone .strat{left:8px;right:8px;width:auto}
 <script>
 'use strict';
 // ARION Pit Wall dashboard. Protocol: PROTOCOL.md in arion-pitwall-agent (version 1; comparison frames since v0.1.15).
-const VERSION='0.1.24';
+const VERSION='0.1.26';
 // v0.1.24: the map's track colour (light by default; «Dark» remembered per browser). Here, before any panel is drawn.
 let TRK='light';try{if(localStorage.getItem('pw.track')==='dark')TRK='dark'}catch{}
 // the button reads «Light» / «Dark»; in a narrow map panel just ◐ / ◑ (the title bar stays one line), named in its tooltip
@@ -285,9 +292,10 @@ function obsPopup(btn){closeObsPopup();const id=btn.dataset.chain,r=btn.getBound
   $('#obsBg').oninput=e=>{OBSPICK=+e.target.value;try{localStorage.setItem('pw-obsbg',String(OBSPICK))}catch{}pv()};
   $('#obsCopy').onclick=()=>{copyObs(id,OBSPICK);closeObsPopup()};$('#obsBg').focus()}
 function closeObsPopup(){const p=$('#obsPop');if(p)p.remove()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeObsPopup();closePanelsMenu()}});
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#obsPop,.chain'))closeObsPopup();if(!e.target.closest('#setPop,#gear'))closePanelsMenu()});
-document.addEventListener('click',e=>{if(e.target.closest('#gear')){$('#setPop')?closePanelsMenu():panelsMenu($('#gear'));return}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeObsPopup();closePanelsMenu();closeInfo()}});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#obsPop,.chain'))closeObsPopup();if(!e.target.closest('#setPop,#gear'))closePanelsMenu();if(!e.target.closest('#infoPop,#info'))closeInfo()});
+document.addEventListener('click',e=>{if(e.target.closest('#gear')){closeInfo();$('#setPop')?closePanelsMenu():panelsMenu($('#gear'));return}
+  if(e.target.closest('#info')){closePanelsMenu();$('#infoPop')?closeInfo():infoMenu($('#info'));return}
   if(e.target.closest('#lreset')){closePanelsMenu();resetLayout()}
   if(e.target.closest('#sout')){closePanelsMenu();signOut()}});
 function copyObs(id,bg){const url=`${location.origin}/?panel=${encodeURIComponent(id)}&obs=1&bg=${bg||0}`;
@@ -314,7 +322,7 @@ let noteT;function note(t){const n=$('#note');n.textContent=t;n.style.display='b
 let USER=null,TOKEN=null,SESS=[],SEL=null,LINK=null;
 const S={fast:null,slow:null,cars:new Map(),hist:[],trail:[],last:[],lap:null,segs:[],cells:new Set(),segBounds:null,trackLen:0,mode:'full',zoom:1,lastPos:new Map(),heading:0,
   laps:[],per:new Map(),clsBest:new Map(),moments:[],prev:null,temps:[],gridTab:'all',gridCls:null,rest:{},cmp:null,ref:null,verdicts:[],st:null,stHist:[],stOpen:false};
-function resetData(){S.gPk=null;S.hs=null;S.hv=0;S.me0=S.me1=null;S.cmp=null;S.ref=null;S.verdicts=[];S.st=null;S.stHist=[];S.stOpen=false;S.lane=null;S.pitWatch=null;refPaths=null;S.secB=[[],[]];S.laps=[];S.per=new Map();S.clsBest=new Map();S.moments=[];S.setChg={};S.setMom={};S.prev=null;S.temps=[];S.rest={};S.fast=null;S.slow=null;S.cars.clear();S.hist=[];S.trail=[];S.last=[];S.lap=null;S.segs=[];S.cells.clear();S.segBounds=null;S.trackLen=0;S.lastPos.clear();trackPath=null}
+function resetData(){S.hBuf=null;S.hLate=null;S.hTrack=null;S.gPk=null;S.hs=null;S.hv=0;S.me0=S.me1=null;S.cmp=null;S.ref=null;S.verdicts=[];S.st=null;S.stHist=[];S.stOpen=false;S.lane=null;S.pitWatch=null;refPaths=null;S.secB=[[],[]];S.laps=[];S.per=new Map();S.clsBest=new Map();S.moments=[];S.setChg={};S.setMom={};S.prev=null;S.temps=[];S.rest={};S.fast=null;S.slow=null;S.cars.clear();S.hist=[];S.trail=[];S.last=[];S.lap=null;S.segs=[];S.cells.clear();S.segBounds=null;S.trackLen=0;S.lastPos.clear();trackPath=null}
 
 // ---------- login and access ----------
 async function boot(){
@@ -421,8 +429,11 @@ class Link{
     await new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,1500)});
     if(!this.alive)return;
     this.chan=sb.channel('pw-sig-'+this.sid+'-'+Date.now()).on('postgres_changes',{event:'INSERT',schema:'public',table:'pitwall_signals',filter:'session_id=eq.'+this.sid},p=>this.signal(p.new)).subscribe();
-    const {error}=await sb.from('pitwall_signals').insert({session_id:this.sid,kind:'offer',body:pc.localDescription.toJSON()});
+    const {data:ins,error}=await sb.from('pitwall_signals').insert({session_id:this.sid,kind:'offer',body:pc.localDescription.toJSON()}).select('id').single();
     if(error){note(error.message);return this.retry('offer')}
+    // v0.1.26: answers older than this offer belong to an earlier page of this coach (the database keeps them 10 min):
+    // after a reload the page took the old answer and hung ~30 s before retrying. Only newer answers count now.
+    if(ins&&ins.id>this.lastId)this.lastId=ins.id;
     // backup to the live updates: ask every second until the answer is here
     this.poll=setInterval(async()=>{if(this.answered)return;const {data}=await sb.from('pitwall_signals').select('id,kind,body,from_agent').eq('session_id',this.sid).eq('from_agent',true).gt('id',this.lastId).order('id');(data||[]).forEach(s=>this.signal(s))},1000);
     this.timeout=setTimeout(()=>{if(!this.answered)this.retry('no answer')},15000);
@@ -498,7 +509,44 @@ function paintAppV(j){const e=$('#appv');if(!e)return;const a=j&&j.app,t=a&&a.ne
 function onSlow(j){
   if(j.t==='ref'){S.ref=j;refPaths=null;if(!S.verdicts.length&&Array.isArray(j.recent))S.verdicts=j.recent.slice(0,12);paintDelta();return}
   if(j.t==='corner'){S.verdicts.unshift({...j,at:Date.now()});if(S.verdicts.length>12)S.verdicts.pop();paintDelta();return}
-  if(j.t!=='slow')return;S.slow=j;if(j.rest&&typeof j.rest==='object')S.rest={...S.rest,...j.rest};learn(j);learnTyres(j);stratStep(j);paintAppV(j);paintPanels()}
+  if(j.t==='hist'){onHist(j);return}
+  if(j.t!=='slow')return;
+  if(S.hBuf){if(Date.now()-S.hBuf.at<15000){S.hLate=j;return}S.hBuf=null}
+  S.slow=j;if(j.rest&&typeof j.rest==='object')S.rest={...S.rest,...j.rest};learn(j);learnTyres(j);stratStep(j);paintAppV(j);paintPanels()}
+
+// ---------- v0.1.26: catch-up from the driver app's session log (driver app v0.1.29+, PROTOCOL.md «hist») ----------
+// When this page connects, the driver app first sends the session so far as steps in time order (in parts). They are
+// replayed through learn(), at the time each step happened, so Events, laps, stints and bests come out as if the page had
+// been open all along. Live slow messages that arrive meanwhile wait; the newest is applied after the replay.
+// A new session (other track, session type, server or car, or a restart) arrives as a new catch-up: history starts over.
+function onHist(m){if(m.v!==1||!m.sid)return;
+  if(m.part===0)S.hBuf={sid:m.sid,of:m.of,head:m,steps:[],got:0,at:Date.now()};
+  const b=S.hBuf;if(!b||b.sid!==m.sid||m.part!==b.got)return;
+  for(const x of m.steps||[])b.steps.push(x);b.got++;if(b.got<b.of)return;
+  S.hBuf=null;try{replayHist(b.head,b.steps)}catch(e){console.warn('catch-up',e)}
+  const late=S.hLate;S.hLate=null;if(late)onSlow(late);else paintPanels()}
+const HSES={yellow:1,sectorFlags:1,start:1,rain:1,track_temp:1};
+function replayHist(h,steps){
+  if(S.hTrack!=null&&S.hTrack!==h.track){S.segs=[];S.cells.clear();S.segBounds=null;S.trackLen=0;S.lastPos.clear();trackPath=null;S.trail=[];S.last=[]}
+  S.hTrack=h.track;
+  S.laps=[];S.per=new Map();S.clsBest=new Map();S.moments=[];S.setChg={};S.setMom={};S.prev=null;S.temps=[];S.secB=[[],[]];
+  S.st=null;S.stHist=[];S.stOpen=false;S.lane=null;S.pitWatch=null;secPaths=null;
+  const live=S.slow,cars=new Map(),ses={track:h.track,type:h.type},car={};
+  try{for(const st0 of steps){
+    const st=Array.isArray(st0)?{w:st0[0],e:st0[1],g:[st0[2]]}:st0;
+    for(const a of st.g||[]){if(!Array.isArray(a))continue;const c=cars.get(a[0])||{id:a[0],player:false};
+      Object.assign(c,{laps:a[1],last:a[2],s1:a[3],s2:a[4],countLap:a[5],best:a[6],stops:a[7],penalties:a[8],energy:a[9]>=0?a[9]/1000:null});
+      const x=a[10];if(x){if('n' in x)c.name=x.n;if('cl' in x)c.class=x.cl;if('car' in x)c.car=x.car;if('p' in x)c.player=!!x.p;
+        if('pens' in x)c.pens=x.pens;if('ci' in x)c.tyreCI=x.ci;if('tf' in x)c.tyreF=x.tf;if('tr' in x)c.tyreR=x.tr}
+      cars.set(a[0],c)}
+    if(st.s)for(const k in st.s)if(HSES[k])ses[k]=st.s[k];
+    if(st.c)Object.assign(car,st.c);
+    if(st.pt>0)S.rest={...S.rest,pit:{...((S.rest||{}).pit||{}),total:st.pt}};
+    ses.now=st.e;REPLAY=(h.start||0)+(st.w||0);
+    const j={t:'slow',session:{...ses},car:{...car},grid:[...cars.values()].map(c=>({...c}))};
+    S.slow=j;learn(j);learnTyres(j)}}
+  finally{REPLAY=null;S.slow=live}
+  const sb=h.secB||[[],[]];S.secB=[0,1].map(i=>(Array.isArray(sb[i])?sb[i]:[]).filter(x=>x>0).slice(0,60));secPaths=null}
 
 // ---------- layout (v0.1.17): free splits and tabs ----------
 // The layout is a tree. A split holds children side by side ('row') or stacked ('col') with their sizes;
@@ -559,6 +607,19 @@ function panelsMenu(btn){closePanelsMenu();const d=document.createElement('div')
   d.querySelectorAll('input').forEach(x=>x.disabled=x.checked&&ALLP.filter(shown).length<=1)}
 function placeSettings(){const d=$('#setPop'),b=$('#gear');if(!d||!b)return;const r=b.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.right-d.offsetWidth))+'px';d.style.top=(r.bottom+6)+'px'}
 function closePanelsMenu(){const p=$('#setPop');if(p)p.remove();const b=$('#gear');if(b){b.classList.remove('on');b.setAttribute('aria-expanded','false')}}
+// v0.1.26: the ⓘ popup. The source link is the driver app's repository (public); the licence text is its LICENSE there.
+const REPO='https://github.com/GM82skg/arion-pitwall-agent';
+function infoMenu(btn){closeInfo();const d=document.createElement('div');d.className='obspop infopop';d.id='infoPop';d.setAttribute('role','dialog');d.setAttribute('aria-label','About ARION Pit Wall');
+  const av=S.slow&&S.slow.app&&S.slow.app.v;
+  d.innerHTML=`<div class="ih">ARION Pit Wall<span class="m mu">v${VERSION}${av?` · driver app v${esc(String(av))}`:''}</span></div>
+    <div class="il">Built by</div><div>George Makridis (GM82) for the ARION team</div>
+    <div class="il">Source code</div><a id="iRepo" href="${REPO}" target="_blank" rel="noopener">github.com/GM82skg/arion-pitwall-agent ↗</a>
+    <div class="il">License</div><div class="lic">ARION Pit Wall is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes WITHOUT ANY WARRANTY. The ARION name, logo and wordmark are not covered by the GPL.</div>
+    <a id="iLic" href="${REPO}/blob/main/LICENSE" target="_blank" rel="noopener">Full license text ↗</a>`;
+  document.body.appendChild(d);btn.classList.add('on');btn.setAttribute('aria-expanded','true');placeInfo()}
+function placeInfo(){const d=$('#infoPop'),b=$('#info');if(!d||!b)return;const r=b.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.right-d.offsetWidth))+'px';d.style.top=(r.bottom+6)+'px'}
+function closeInfo(){const p=$('#infoPop');if(p)p.remove();const b=$('#info');if(b){b.classList.remove('on');b.setAttribute('aria-expanded','false')}}
+addEventListener('resize',placeInfo);
 const BODY={
   car:`<div id="car" class="body"></div>`,
   damage:`<div id="dmg" class="body"></div>`,
@@ -778,18 +839,20 @@ const raceT=x=>{x=Math.max(0,Math.floor(x));return `${Math.floor(x/3600)}:${Stri
 const SETS=[['TC1','tc'],['TC2','tcCut'],['TC3','tcSlip'],['ABS','abs'],['Bias','bias'],['Map','map']];
 const SET_MS=5000;
 function setVal(c,k){if(!c)return null;if(k==='bias')return c.rearBias>0&&c.rearBias<1?((1-c.rearBias)*100).toFixed(1):null;return typeof c[k]==='number'?String(c[k]):null}
-function setCells(c){return SETS.map(([l,k])=>{const v=setVal(c,k),a=setAge(k);return `<div><div class="mu">${l==='Bias'?'Bias F:R':l}</div><span class="sv${a!=null?' chg':''}"${a!=null?` style="animation-delay:-${a}ms"`:''}>${v==null?'–':k==='bias'?v+':'+(100-v).toFixed(1):v}</span></div>`}).join('')}
+function setCells(c){return SETS.map(([l,k])=>{const v=setVal(c,k),a=setAge(k);return `<div${k==='bias'?'':' class="cen"'}><div class="mu">${l==='Bias'?'Bias F:R':l}</div><span class="sv${a!=null?' chg':''}"${a!=null?` style="animation-delay:-${a}ms"`:''}>${v==null?'–':k==='bias'?v+':'+(100-v).toFixed(1):v}</span></div>`}).join('')}
 function setAge(k){const t=(S.setChg||{})[k];if(t==null)return null;const a=Date.now()-t;return a<SET_MS?a:null}
 // a change → the value's box and one cyan Events line «TC1 3 → 4»; the same setting changed again within 5 s of its
 // last change updates that line («TC1 3 → 5»); back to where it started removes it. Nothing on the first message.
-function watchSets(c,pc){if(!S.setChg)S.setChg={};if(!S.setMom)S.setMom={};const now=Date.now();
+function watchSets(c,pc){if(!S.setChg)S.setChg={};if(!S.setMom)S.setMom={};const now=nowMs();
   for(const [l,k] of SETS){const a=setVal(pc,k),b=setVal(c,k);if(a==null||b==null||a===b)continue;
     S.setChg[k]=now;const m=S.setMom[k];
     if(m&&now-m.last<SET_MS&&S.moments.includes(m)){m.last=now;if(b===m.from){S.moments.splice(S.moments.indexOf(m),1);delete S.setMom[k]}else m.text=`${l} ${m.from} → ${b}`}
     else{moment('⚙',`${l} ${a} → ${b}`,'c');const n=S.moments[0];n.set=1;n.from=a;n.last=now;S.setMom[k]=n}}}
-function moment(icon,text,cls){const lap=(S.slow?.grid||[]).find(g=>g.player)?.laps,se=S.slow?.session,rt=se?se.now-se.start:null;S.moments.unshift({lap,rt,icon,text,cls,t:Date.now()});if(S.moments.length>80)S.moments.pop()}
+function moment(icon,text,cls){const lap=(S.slow?.grid||[]).find(g=>g.player)?.laps,se=S.slow?.session,rt=se?se.now-se.start:null;S.moments.unshift({lap,rt,icon,text,cls,t:nowMs()});if(S.moments.length>80)S.moments.pop()}
+// v0.1.26: while a catch-up is replayed, «now» is the time of the step being replayed
+let REPLAY=null;const nowMs=()=>REPLAY??Date.now();
 function learn(j){
-  const prev=S.prev,now=Date.now();
+  const prev=S.prev,now=nowMs();
   for(const g of j.grid){
     let c=S.per.get(g.id);if(!c){c={laps:g.laps,last:g.last,times:[],stintStart:g.laps,stops:g.stops,best:[9e9,9e9,9e9],pen:g.penalties,ve:[],name:g.name};S.per.set(g.id,c)}
     if(g.laps!==c.laps){// a lap was completed
@@ -813,8 +876,9 @@ function learn(j){
   // sector boundaries, learnt from where cars are when they complete sector 1 and 2 (median of many)
   if(!S.secB)S.secB=[[],[]];
   for(const g of j.grid){const c=S.per.get(g.id),car=S.cars.get(g.id);if(!c||!car)continue;
-    if(g.curS1>0&&!(c.cs1>0)&&S.secB[0].length<60){S.secB[0].push(car.dist);secPaths=null}
-    if(g.curS2>0&&!(c.cs2>0)&&S.secB[1].length<60){S.secB[1].push(car.dist);secPaths=null}
+    // v0.1.26: only a change seen between two messages counts (before, the first message after connecting took every car)
+    if(c.cs1!==undefined&&g.curS1>0&&!(c.cs1>0)&&S.secB[0].length<60){S.secB[0].push(car.dist);secPaths=null}
+    if(c.cs2!==undefined&&g.curS2>0&&!(c.cs2>0)&&S.secB[1].length<60){S.secB[1].push(car.dist);secPaths=null}
     c.cs1=g.curS1;c.cs2=g.curS2}
   const se=j.session,ps=prev?.session;
   if(ps){
@@ -963,11 +1027,13 @@ function tyreNames(g){const F=g.tyreF,R=g.tyreR,ci=g.tyreCI;if(!Array.isArray(ci
 const TKIND=n=>{const s=(n||'').toLowerCase();return s.includes('soft')?'S':s.includes('med')?'M':s.includes('hard')?'H':s.includes('wet')||s.includes('rain')?'W':''};
 const TCOL=n=>({S:'#ECEDEF',M:'#F2C200',H:'#E8413C',W:'#3B8BFF'})[TKIND(n)]||'#6B6E76';
 function tyreCell(j,g){const c=tyreNames(g);
-  const same=c.every(x=>x===c[0]),tip=same?`All ${c[0]||'?'}`:['FL','FR','RL','RR'].map((w,i)=>`${w} ${c[i]||'?'}`).join(' · ');
-  const ico=same?`<span class="tci" title="${esc(tip)}"><i style="background:${TCOL(c[0])}"></i></span>`:`<span class="tcq" title="${esc(tip)}">${c.map(x=>`<i style="background:${TCOL(x)}"></i>`).join('')}</span>`;
   const w=(g.player?((j.car||{}).wheels||[]).map(x=>x&&x.wear):(g.tyreWear||[])).filter(x=>typeof x==='number'&&x>=0&&x<=1);
+  // v0.1.26: online, LMU sends every other car's tyre life as exactly 1.000 on all four wheels (24/29 Nov): no % then
+  const stuck=!g.player&&w.length===4&&w.every(x=>x===1);
+  const same=c.every(x=>x===c[0]),tip=(same?`All ${c[0]||'?'}`:['FL','FR','RL','RR'].map((w,i)=>`${w} ${c[i]||'?'}`).join(' · '))+(stuck?' · tyre wear isn’t sent for other cars online':'');
+  const ico=same?`<span class="tci" title="${esc(tip)}"><i style="background:${TCOL(c[0])}"></i></span>`:`<span class="tcq" title="${esc(tip)}">${c.map(x=>`<i style="background:${TCOL(x)}"></i>`).join('')}</span>`;
   // all four exactly 0 = LMU sent nothing for this car (a worn-out set never reads 0 on all four at once)
-  return ico+(w.length===4&&w.some(x=>x>0)?`<span class="mu tlf">${Math.round(Math.min(...w)*100)}%</span>`:'')}
+  return ico+(w.length===4&&w.some(x=>x>0)&&!stuck?`<span class="mu tlf">${Math.round(Math.min(...w)*100)}%</span>`:'')}
 function paintLaps(){
   const el=$('#laps'),j=S.slow;if(!el||!j)return;const me=j.grid.find(g=>g.player)||{},meC=S.per.get(me.id);
   const cb=i=>S.clsBest.get(CLSN(me.class)+i);

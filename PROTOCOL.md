@@ -5,7 +5,7 @@ All numbers are little-endian. Two WebRTC data channels, both opened by the coac
 | Channel | Settings | Carries |
 |---|---|---|
 | `fast` | `ordered: false, maxRetransmits: 0` | fast frames (kind 1, up to 30 Hz), cars frames (kind 2, 10 Hz) and comparison frames (kind 3, with kind 1), binary |
-| `slow` | reliable, ordered | slow message (JSON text, 2 Hz), reference (`ref`) and corner verdicts (`corner`); latency ping `p:<number>` → reply `q:<same number>` |
+| `slow` | reliable, ordered | slow message (JSON text, 2 Hz), reference (`ref`), corner verdicts (`corner`) and, since v0.1.29, the session catch-up (`hist`) when the channel opens and when a new session starts; latency ping `p:<number>` → reply `q:<same number>` |
 
 Every binary frame starts with `version (u8) = 1`, `kind (u8)`.
 
@@ -85,6 +85,30 @@ virtual energy, front and rear tyre compound names `tyreF`/`tyreR`; since v0.1.2
 penalties still to serve, oldest first, in LMU's words from its results stream ("Drive Thru", "Stop/Go", …; "Penalty" when
 the type is unknown), always as many as LMU's count `penalties`).
 SteamIDs are never sent.
+
+## Session catch-up (JSON, `"t": "hist"`, since v0.1.29)
+
+Sent first when a page connects (the coach's `slow` channel opens, or My dashboard opens `/events`), and again to every
+page watching when a new session starts: another track, session type, server or own car, or the session clock going back
+(a restart). It is the driver app's session log (see `src/journal.rs`), so a reloaded page or a coach joining late
+rebuilds Events, the laps table, stints and class bests. Readers that don't know `hist` ignore it.
+
+In parts of about 16 KB, in order: `{"t":"hist","v":1,"sid":<session folder name>,"part":0…of−1,"of":n,"steps":[…]}`.
+Part 0 also has `track`, `type` (LMU's session type), `start` (wall clock ms when the log started) and `secB`
+(two lists of lap distances, m, where cars completed sector 1 and 2; up to 60 each). A page collects the parts of one
+`sid` and replays the steps in order, each at `start + w`; slow messages arriving meanwhile wait until it's done.
+An empty `steps` list means the session has just started: the page starts its history over.
+
+A step is either an object (the driver's own car and the session) or an array (another car):
+- `{"w": ms since start, "e": session clock (s), "g": [car], "s": {…}, "c": {…}, "pt": s}`; only what changed is there.
+  `s` holds the session's `yellow`, `sectorFlags`, `rain`, `track_temp`, `start`; `c` the car's `impactET`, `impact`,
+  `tc`, `tcCut`, `tcSlip`, `abs`, `rearBias`, `map`; `pt` the pit stop estimate (s) when the driver's stop count changed.
+- `[w, e, car]` for another car: its first entry, then its pit stops, penalties and driver swaps, its laps holding its best
+  lap and best sectors, and its latest 10 laps.
+
+`car` = `[id, laps, last, s1, s2, countLap, best, stops, penalties, energy × 1000 (−1 none), extra?]`, times in seconds
+exactly as in the slow message. `extra` comes in a car's first entry and whenever one of its fields changed: `n` name,
+`cl` class, `car`, `p` player, `pens`, `ci` tyreCI, `tf` tyreF, `tr` tyreR.
 
 Data source: LMU's own shared memory `LMU_Data`; layout generated from pyLMUSharedMemory (see THIRD-PARTY.md)
 and checked field by field in `cargo test`.

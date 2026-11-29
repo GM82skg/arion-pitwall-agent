@@ -2,6 +2,8 @@
 //!  · every lap of the driver's own car
 //!  · the best lap so far of every other car in the same class (overwritten when it improves)
 //! Files stay on this PC (…/ARION Pit Wall/laps/<session>/). Nothing is uploaded here.
+//! v0.1.29: <session> is the session log's folder name (see journal.rs), so laps and log pair up; a new session there
+//! (other track, session type, server or own car, or a restart) starts a new lap folder here too.
 //!
 //! File: "ARIONLAP1\n", one JSON line (track, session, car, class, lap, lap time, sample layout), then samples:
 //! 44 bytes each, little-endian: et f64 · x,y,z f32 · speed f32 · throttle, brake, steering f32 · rpm f32 ·
@@ -28,6 +30,7 @@ struct Car {
 pub struct Recorder {
     root: PathBuf,
     dir: Option<PathBuf>,
+    stem: String,
     key: (String, i32),
     cars: HashMap<i32, Car>,
     pub saved: u64,
@@ -54,23 +57,21 @@ fn sample(t: &LMUVehicleTelemetry) -> [u8; SAMPLE_LEN] {
     b
 }
 
-fn safe(s: &str) -> String {
-    s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>().trim_matches('-').chars().take(40).collect()
-}
-
 impl Recorder {
     pub fn new(root: PathBuf) -> Self {
-        Recorder { root, dir: None, key: (String::new(), -1), cars: HashMap::new(), saved: 0 }
+        Recorder { root, dir: None, stem: String::new(), key: (String::new(), -1), cars: HashMap::new(), saved: 0 }
     }
 
-    pub fn observe(&mut self, o: &LMUObjectOut) {
+    /// `stem`: the session log's folder name; nothing is recorded until there is one.
+    pub fn observe(&mut self, o: &LMUObjectOut, stem: Option<&str>) {
         let Some((pi, me)) = protocol::player(o) else { return };
+        let Some(stem) = stem else { return };
         let si = o.scoring.scoringInfo;
         let track = protocol::cstr(&{ si.mTrackName });
         let key = (track.clone(), si.mSession);
-        if key != self.key {
-            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-            self.dir = Some(self.root.join(format!("{stamp}_{}_s{}", safe(&track), key.1)));
+        if stem != self.stem {
+            self.dir = Some(self.root.join(stem));
+            self.stem = stem.to_string();
             self.key = key;
             self.cars.clear();
         }
@@ -147,7 +148,7 @@ mod tests {
                 o.scoring.vehScoringInfo[i].mLastLapTime = 100.0 - lap as f64 - i as f64 * 0.1;
                 o.telemetry.telemInfo[i].mElapsedTime = et;
             }
-            r.observe(&o);
+            r.observe(&o, Some("1000_Test_s10"));
         }
         let sess: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
         assert_eq!(sess.len(), 1);
