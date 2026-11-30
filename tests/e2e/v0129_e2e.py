@@ -41,7 +41,7 @@ async def main():
     d = sess[0] if sess else ''
     stem = os.path.basename(d)
     own = [json.loads(x) for x in open(d + '/own.jsonl', encoding='utf-8')] if d else []
-    chk('own.jsonl starts with the header (track, type, start, app 0.1.29)', own and own[0].get('h') == 1 and own[0].get('app') == '0.1.29' and own[0].get('sid') == stem, own[:1])
+    chk('own.jsonl starts with the header (track, type, start, app 0.1.29)', own and own[0].get('h') == 1 and tuple(map(int, str(own[0].get('app')).split('.'))) >= (0, 1, 29) and own[0].get('sid') == stem, own[:1])
     own_laps = [x['g'][0][1] for x in own[1:] if x.get('g')]
     chk('own laps logged while nobody watched', len(own_laps) >= 3 and own_laps == sorted(own_laps), own_laps)
     chk('rivals.json written', os.path.exists(d + '/rivals.json'))

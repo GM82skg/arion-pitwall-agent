@@ -260,7 +260,7 @@ body.phone .strat{left:8px;right:8px;width:auto}
 <script>
 'use strict';
 // ARION Pit Wall dashboard. Protocol: PROTOCOL.md in arion-pitwall-agent (version 1; comparison frames since v0.1.15).
-const VERSION='0.1.26';
+const VERSION='0.1.27';
 // v0.1.24: the map's track colour (light by default; «Dark» remembered per browser). Here, before any panel is drawn.
 let TRK='light';try{if(localStorage.getItem('pw.track')==='dark')TRK='dark'}catch{}
 // the button reads «Light» / «Dark»; in a narrow map panel just ◐ / ◑ (the title bar stays one line), named in its tooltip
@@ -608,13 +608,14 @@ function panelsMenu(btn){closePanelsMenu();const d=document.createElement('div')
 function placeSettings(){const d=$('#setPop'),b=$('#gear');if(!d||!b)return;const r=b.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.right-d.offsetWidth))+'px';d.style.top=(r.bottom+6)+'px'}
 function closePanelsMenu(){const p=$('#setPop');if(p)p.remove();const b=$('#gear');if(b){b.classList.remove('on');b.setAttribute('aria-expanded','false')}}
 // v0.1.26: the ⓘ popup. The source link is the driver app's repository (public); the licence text is its LICENSE there.
+// v0.1.27: licence is now PolyForm Noncommercial 1.0.0 (George, 30 Nov), as in all four ARION repositories.
 const REPO='https://github.com/GM82skg/arion-pitwall-agent';
 function infoMenu(btn){closeInfo();const d=document.createElement('div');d.className='obspop infopop';d.id='infoPop';d.setAttribute('role','dialog');d.setAttribute('aria-label','About ARION Pit Wall');
   const av=S.slow&&S.slow.app&&S.slow.app.v;
   d.innerHTML=`<div class="ih">ARION Pit Wall<span class="m mu">v${VERSION}${av?` · driver app v${esc(String(av))}`:''}</span></div>
     <div class="il">Built by</div><div>George Makridis (GM82) for the ARION team</div>
     <div class="il">Source code</div><a id="iRepo" href="${REPO}" target="_blank" rel="noopener">github.com/GM82skg/arion-pitwall-agent ↗</a>
-    <div class="il">License</div><div class="lic">ARION Pit Wall is free software under the GNU General Public License, version 3 or (at your option) any later version. It comes WITHOUT ANY WARRANTY. The ARION name, logo and wordmark are not covered by the GPL.</div>
+    <div class="il">License</div><div class="lic">ARION Pit Wall is licensed under the PolyForm Noncommercial License 1.0.0: free for personal and other noncommercial use; any commercial use needs written permission from George Makridis. It comes WITHOUT ANY WARRANTY. The ARION name, logo and wordmark are not covered by the licence.</div>
     <a id="iLic" href="${REPO}/blob/main/LICENSE" target="_blank" rel="noopener">Full license text ↗</a>`;
   document.body.appendChild(d);btn.classList.add('on');btn.setAttribute('aria-expanded','true');placeInfo()}
 function placeInfo(){const d=$('#infoPop'),b=$('#info');if(!d||!b)return;const r=b.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.right-d.offsetWidth))+'px';d.style.top=(r.bottom+6)+'px'}

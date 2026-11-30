@@ -39,7 +39,9 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
   (hashed) copy, so nobody can read your key there.
 - The app sends telemetry only to coaches with pit wall access, directly from your PC to theirs (WebRTC).
 - Your laps, and the best lap of each other car in your class, are saved on your own PC for lap comparisons
-  (folder `ARION Pit Wall\laps` in your AppData). They are not uploaded by this version.
+  (folder `ARION Pit Wall\laps` in your AppData). They are not uploaded by this version. Since v0.1.30 lap folders
+  older than 30 days are deleted automatically, and the folder is kept under 2 GB (the oldest sessions go first; the
+  current one is never deleted). About 260 KB per lap.
 - Since v0.1.29 each session also has a small log on your PC (folder `ARION Pit Wall\sessions` in your AppData):
   your car's laps, stops, penalties, settings changes and the flags in full, plus the latest 10 laps of every other car.
   When a dashboard is reloaded, or a coach opens it later, it gets the session so far from this log, so Events and the
@@ -86,7 +88,7 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 μια ανακατεμένη (hash) μορφή του. Η τηλεμετρία πηγαίνει απευθείας από τον υπολογιστή σου στους προπονητές με
 πρόσβαση στο pit wall (WebRTC)· όσο είναι συνδεδεμένοι, οι δύο υπολογιστές βλέπουν ο ένας τη διεύθυνση internet
 του άλλου, όπως σε κάθε απευθείας σύνδεση. Οι γύροι σου, και ο καλύτερος γύρος κάθε άλλου αυτοκινήτου της κατηγορίας σου, αποθηκεύονται στον υπολογιστή σου για
-συγκρίσεις (φάκελος `ARION Pit Wall\laps` στο AppData)· αυτή η έκδοση δεν τους ανεβάζει πουθενά. Η ARION δεν αποθηκεύει SteamID, διεύθυνση IP ή αρχεία του παιχνιδιού.
+συγκρίσεις (φάκελος `ARION Pit Wall\laps` στο AppData)· αυτή η έκδοση δεν τους ανεβάζει πουθενά. Από την 0.1.30 οι φάκελοι γύρων παλαιότεροι από 30 ημέρες σβήνονται αυτόματα και ο φάκελος μένει κάτω από 2 GB (πρώτα φεύγουν οι παλαιότερες συνεδρίες· η τρέχουσα δεν σβήνεται ποτέ). Περίπου 260 KB ανά γύρο. Η ARION δεν αποθηκεύει SteamID, διεύθυνση IP ή αρχεία του παιχνιδιού.
 Από την v0.1.29 κάθε session έχει και ένα μικρό αρχείο καταγραφής στον υπολογιστή σου (φάκελος `ARION Pit Wall\sessions`
 στο AppData): οι γύροι, τα pit stops, οι ποινές, οι αλλαγές ρυθμίσεων του αυτοκινήτου σου και οι σημαίες ολόκληρα, και οι
 τελευταίοι 10 γύροι κάθε άλλου αυτοκινήτου. Όταν το dashboard ανανεωθεί ή ένας προπονητής το ανοίξει αργότερα, παίρνει από
@@ -117,17 +119,19 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 ## License
 Copyright (C) 2026 George Makridis (GM82)
 
-ARION Pit Wall is free software and licensed under the terms of the GNU General Public License as published by the
-Free Software Foundation, either version 3 of the License, or (at your option) any later version. ARION Pit Wall is
-distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY. See [LICENSE](./LICENSE) for more info.
-Releases up to v0.1.28 were published under the MIT License, which still applies to those copies.
+From v0.1.30, ARION Pit Wall is licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE): free for personal use, hobby projects and other noncommercial
+purposes; any commercial use needs written permission from George Makridis. It comes WITHOUT ANY WARRANTY (see «No
+Liability» in the licence). Release v0.1.29 was published under the GNU GPL v3 or later
+and releases up to v0.1.28 under the MIT License; those licences still apply to those copies.
 
 The ARION name, logo and wordmark (`assets/arion.ico`, `assets/icon64.rgba`, `assets/wordmark.rgba` and the wordmark in
-`assets/dashboard.html`) are not covered by the GNU General Public License; they belong to the ARION team and may not
-be used without its permission.
+`assets/dashboard.html`) are not covered by the licence; they belong to the ARION team and may not be used without its
+permission.
 
 Licences and notices for third-party software are in [THIRD-PARTY.md](./THIRD-PARTY.md).
 
-**Άδεια χρήσης:** Η ARION Pit Wall είναι ελεύθερο λογισμικό με άδεια GNU General Public License, έκδοση 3 ή (κατ'
-επιλογή) νεότερη. Διανέμεται με την ελπίδα ότι θα είναι χρήσιμη, αλλά ΧΩΡΙΣ ΚΑΜΙΑ ΕΓΓΥΗΣΗ. Δες το [LICENSE](./LICENSE).
-Το όνομα, το λογότυπο και το wordmark της ARION δεν καλύπτονται από την άδεια GPL· ανήκουν στην ομάδα ARION.
+**Άδεια χρήσης:** Από την έκδοση 0.1.30 η ARION Pit Wall διατίθεται με την άδεια PolyForm Noncommercial License 1.0.0:
+δωρεάν για προσωπική χρήση, χόμπι και άλλους μη εμπορικούς σκοπούς· κάθε εμπορική χρήση χρειάζεται γραπτή άδεια από τον
+George Makridis. Διατίθεται ΧΩΡΙΣ ΚΑΜΙΑ ΕΓΓΥΗΣΗ. Δες το [LICENSE](./LICENSE). Η έκδοση 0.1.29 κυκλοφόρησε με GNU GPL v3
+ή νεότερη και οι εκδόσεις έως 0.1.28 με MIT· αυτές οι άδειες ισχύουν ακόμη για εκείνα τα αντίγραφα. Το όνομα, το
+λογότυπο και το wordmark της ARION δεν καλύπτονται από την άδεια· ανήκουν στην ομάδα ARION.
