@@ -116,22 +116,38 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
   `THIRD-PARTY.md`: third-party notices. `assets/dashboard.html` is the pit wall dashboard built in for «My dashboard».
 - Releases: push a tag `vX.Y.Z`; GitHub builds, tests and publishes the exe with its SHA-256.
 
-## License
+## Licensing & project status
 Copyright (C) 2026 George Makridis (GM82)
 
-From v0.1.30, ARION Pit Wall is licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE): free for personal use, hobby projects and other noncommercial
-purposes; any commercial use needs written permission from George Makridis. It comes WITHOUT ANY WARRANTY (see «No
-Liability» in the licence). Release v0.1.29 was published under the GNU GPL v3 or later
-and releases up to v0.1.28 under the MIT License; those licences still apply to those copies.
+Since 30 November 2026 (crew app v0.9.76, pit wall dashboard v0.1.27, driver app v0.1.30, website), ARION is
+source-available under the [PolyForm Noncommercial License 1.0.0](./LICENSE): free for personal use, hobby projects and
+other noncommercial purposes; any commercial use needs written permission from George Makridis. It comes WITHOUT ANY
+WARRANTY (see «No Liability» in the licence).
 
-The ARION name, logo and wordmark (`assets/arion.ico`, `assets/icon64.rgba`, `assets/wordmark.rgba` and the wordmark in
-`assets/dashboard.html`) are not covered by the licence; they belong to the ARION team and may not be used without its
-permission.
+**Development.** ARION was developed from scratch by George Makridis (GM82) for the ARION sim racing team. It is not a
+fork of any other project, and apart from the open-source libraries and fonts named below it contains no code from
+other projects.
 
-Licences and notices for third-party software are in [THIRD-PARTY.md](./THIRD-PARTY.md).
+**No GPL code.** The driver app uses open-source libraries under permissive licences (MIT, Apache-2.0 and similar) and,
+for a few, the file-level MPL-2.0; all are listed with their notices in [THIRD-PARTY.md](./THIRD-PARTY.md). None is used under the GPL (checked 30 November 2026).
 
-**Άδεια χρήσης:** Από την έκδοση 0.1.30 η ARION Pit Wall διατίθεται με την άδεια PolyForm Noncommercial License 1.0.0:
-δωρεάν για προσωπική χρήση, χόμπι και άλλους μη εμπορικούς σκοπούς· κάθε εμπορική χρήση χρειάζεται γραπτή άδεια από τον
-George Makridis. Διατίθεται ΧΩΡΙΣ ΚΑΜΙΑ ΕΓΓΥΗΣΗ. Δες το [LICENSE](./LICENSE). Η έκδοση 0.1.29 κυκλοφόρησε με GNU GPL v3
-ή νεότερη και οι εκδόσεις έως 0.1.28 με MIT· αυτές οι άδειες ισχύουν ακόμη για εκείνα τα αντίγραφα. Το όνομα, το
-λογότυπο και το wordmark της ARION δεν καλύπτονται από την άδεια· ανήκουν στην ομάδα ARION.
+**Earlier licences.** Release v0.1.29 was published under the GNU GPL v3 or later and releases up to v0.1.28 under
+the MIT License; those licences still apply to those copies. The code has only ever had one contributor: no external pull
+requests or contributions were merged, so nothing had to be removed or rewritten.
+
+**Names and content.** The ARION name, logo and wordmark (`assets/arion.ico`, `assets/icon64.rgba`, `assets/wordmark.rgba` and the wordmark in
+`assets/dashboard.html`), and the team's content (texts, photos, liveries,
+results), are not covered by the licence; they belong to the ARION team, all rights reserved, and may not be used
+without its permission.
+
+**Άδεια χρήσης και κατάσταση του έργου.** Από τις 30 Νοεμβρίου 2026 (crew app v0.9.76, pit wall dashboard v0.1.27,
+εφαρμογή οδηγού v0.1.30, ιστοσελίδα) η ARION διατίθεται με ορατό κώδικα, με την άδεια PolyForm Noncommercial License
+1.0.0: δωρεάν για προσωπική χρήση, χόμπι και άλλους μη εμπορικούς σκοπούς· κάθε εμπορική χρήση χρειάζεται γραπτή άδεια
+από τον George Makridis. Διατίθεται ΧΩΡΙΣ ΚΑΜΙΑ ΕΓΓΥΗΣΗ. Δες το [LICENSE](./LICENSE). Η ARION γράφτηκε από την αρχή
+από τον George Makridis (GM82) για την ομάδα ARION· δεν είναι fork άλλου έργου και, εκτός από τις βιβλιοθήκες ανοιχτού
+κώδικα του [THIRD-PARTY.md](./THIRD-PARTY.md) (όλες με ελεύθερες άδειες όπως MIT και Apache-2.0), δεν περιέχει κώδικα
+άλλων έργων. Καμία δεν χρησιμοποιείται με GPL. Η έκδοση 0.1.29 κυκλοφόρησε με GNU GPL v3 ή νεότερη και οι εκδόσεις έως
+0.1.28 με MIT· αυτές οι άδειες ισχύουν ακόμη για εκείνα τα αντίγραφα. Ο κώδικας είχε πάντα έναν μόνο συντελεστή: δεν
+έγινε δεκτή καμία εξωτερική συνεισφορά, οπότε δεν χρειάστηκε να αφαιρεθεί ή να ξαναγραφτεί τίποτα. Το όνομα, το
+λογότυπο και το wordmark της ARION και το περιεχόμενο της ομάδας δεν καλύπτονται από την άδεια· ανήκουν στην ομάδα
+ARION.
