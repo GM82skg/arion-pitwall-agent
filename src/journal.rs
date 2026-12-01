@@ -51,6 +51,15 @@ pub struct Key {
     pub vehicle: String,
 }
 
+impl Key {
+    /// v0.1.32: the same session. An empty car name (in the garage, in the menus, spectating: LMU lists no own car) matches
+    /// any car, so stepping out of the car is never a new session.
+    pub fn matches(&self, o: &Key) -> bool {
+        self.track == o.track && self.kind == o.kind && self.server == o.server
+            && (self.vehicle == o.vehicle || self.vehicle.is_empty() || o.vehicle.is_empty())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Default)]
 struct Car {
     id: i64,
@@ -281,19 +290,31 @@ impl Journal {
         if j["t"] != "slow" {
             return false;
         }
-        let key = Self::key_of(j, o);
+        let mut key = Self::key_of(j, o);
+        // v0.1.32 (George, 1 Dec): no own car listed (garage, menus, spectating) is not a session change: keep the last car
+        if key.vehicle.is_empty() {
+            if let Some(k) = &self.key {
+                key.vehicle = k.vehicle.clone();
+            }
+        }
         let now = j["session"]["now"].as_f64().unwrap_or(0.0);
         let mut started = false;
-        if self.key.as_ref() != Some(&key) || now < self.last_now - BACK_SECS {
-            if !self.tried_reopen && self.key.is_none() {
-                self.tried_reopen = true;
-                if self.reopen(&key, now, wall) {
-                    started = true;
-                }
+        let same = self.key.as_ref().map_or(false, |k| k.matches(&key));
+        let back = self.key.is_some() && now < self.last_now - BACK_SECS;
+        if !same || back {
+            // another key: an earlier log of that same session may be reopened (app restart, or a car changed and back).
+            // The clock going back is a restarted session: always a new log.
+            self.tried_reopen = true;
+            if !back && self.reopen(&key, now, wall) {
+                started = true;
             }
             if !started {
                 self.start(&key, now, wall);
                 started = true;
+            }
+        } else if let Some(k) = self.key.as_mut() {
+            if k.vehicle.is_empty() && !key.vehicle.is_empty() {
+                k.vehicle = key.vehicle.clone();   // the car became known after the log started
             }
         }
         self.last_now = now;
@@ -349,25 +370,35 @@ impl Journal {
             e.path().is_dir().then_some((stamp, e.path()))
         }).collect();
         dirs.sort_by_key(|d| std::cmp::Reverse(d.0));
-        let Some((_, dir)) = dirs.into_iter().next() else { return false };
-        let own = dir.join("own.jsonl");
-        let fresh = fs::metadata(&own).and_then(|m| m.modified()).ok()
-            .and_then(|t| SystemTime::now().duration_since(t).ok()).map_or(false, |d| d.as_secs() < REOPEN_SECS);
-        if !fresh {
-            return false;
+        // v0.1.32: the newest folder of this session among the recent ones (was: only the newest folder, only at app start)
+        let cur = self.dir.clone();
+        let found = dirs.into_iter().take(30).filter(|(_, d)| Some(d) != cur.as_ref()).find_map(|(_, dir)| {
+            let own = dir.join("own.jsonl");
+            let fresh = fs::metadata(&own).and_then(|m| m.modified()).ok()
+                .and_then(|t| SystemTime::now().duration_since(t).ok()).map_or(false, |d| d.as_secs() < REOPEN_SECS);
+            if !fresh {
+                return None;
+            }
+            let body = fs::read_to_string(&own).ok()?;
+            let mut lines = body.lines();
+            let head = lines.next().and_then(|l| serde_json::from_str::<Value>(l).ok())?;
+            let hk = Key { track: text(&head["track"]), kind: int(&head["type"]), server: text(&head["server"]), vehicle: text(&head["vehicle"]) };
+            if !hk.matches(key) {
+                return None;
+            }
+            let entries: Vec<Value> = lines.filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
+            let last_e = entries.last().and_then(|x| x["e"].as_f64()).unwrap_or(head["et"].as_f64().unwrap_or(0.0));
+            if now < last_e - BACK_SECS {
+                return None;
+            }
+            let started_at = head["start"].as_i64();
+            Some((dir, hk, entries, started_at))
+        });
+        let Some((dir, hk, entries, started_at)) = found else { return false };
+        if self.dirty {
+            self.write_rivals(wall);
         }
-        let Ok(body) = fs::read_to_string(&own) else { return false };
-        let mut lines = body.lines();
-        let Some(head) = lines.next().and_then(|l| serde_json::from_str::<Value>(l).ok()) else { return false };
-        let hk = Key { track: text(&head["track"]), kind: int(&head["type"]), server: text(&head["server"]), vehicle: text(&head["vehicle"]) };
-        if &hk != key {
-            return false;
-        }
-        let entries: Vec<Value> = lines.filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
-        let last_e = entries.last().and_then(|x| x["e"].as_f64()).unwrap_or(head["et"].as_f64().unwrap_or(0.0));
-        if now < last_e - BACK_SECS {
-            return false;
-        }
+        let key = &Key { vehicle: if key.vehicle.is_empty() { hk.vehicle.clone() } else { key.vehicle.clone() }, ..key.clone() };
         self.reset();
         for x in entries {
             self.seq += 1;
@@ -400,7 +431,7 @@ impl Journal {
         self.key = Some(key.clone());
         self.track = key.track.clone();
         self.kind = key.kind;
-        self.start_wall = head["start"].as_i64().unwrap_or(wall);
+        self.start_wall = started_at.unwrap_or(wall);
         self.rivals_at = Instant::now();
         true
     }
@@ -668,6 +699,83 @@ mod tests {
         o.scoring.scoringInfo.mCurrentET = 20.0;
         assert!(k.observe_at(&slow(&o), &o, 2_000_200_000));
         assert!(k.stem().unwrap().contains("Spa") && k.stem().unwrap() != b);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// v0.1.32: drives with the own car hidden (garage, menus, spectating) or renamed, from step `from` on.
+    fn drive_with(j: &mut Journal, f: &mut FakeSource, steps: usize, et0: f64, wall0: i64, player: bool, car: Option<&str>) -> Vec<bool> {
+        let mut out = Vec::new();
+        for k in 0..steps {
+            let mut o = f.read().unwrap();
+            o.scoring.scoringInfo.mCurrentET = et0 + k as f64 * 0.5;
+            for i in 0..8 {
+                o.scoring.vehScoringInfo[i].mTotalLaps = (k / 20) as i16;
+                if !player { o.scoring.vehScoringInfo[i].mIsPlayer = 0; }
+                if let (Some(c), 3) = (car, i) {
+                    o.scoring.vehScoringInfo[i].mVehicleName = [0; 64];
+                    o.scoring.vehScoringInfo[i].mVehicleName[..c.len()].copy_from_slice(c.as_bytes());
+                }
+            }
+            out.push(j.observe_at(&slow(&o), &o, wall0 + k as i64 * 500));
+        }
+        out
+    }
+
+    #[test]
+    fn garage_menus_and_spectating_are_not_a_new_session() {
+        let root = tmp("garage");
+        let mut j = Journal::new(root.clone());
+        let mut f = FakeSource::new();
+        let st = drive_with(&mut j, &mut f, 40, 100.0, 4_000_000_000, true, None);
+        assert!(st[0] && !st[1..].iter().any(|x| *x), "one session while driving");
+        let a = j.stem().unwrap().to_string();
+        let n = j.own.len();
+        // out of the car (no own car listed): same session, nothing restarts
+        let st = drive_with(&mut j, &mut f, 30, 120.0, 4_000_020_000, false, None);
+        assert!(!st.iter().any(|x| *x), "garage/menus: no restart");
+        assert_eq!(j.stem().unwrap(), a);
+        // back in the car: still the same session, log kept
+        let st = drive_with(&mut j, &mut f, 30, 135.0, 4_000_035_000, true, None);
+        assert!(!st.iter().any(|x| *x), "back in the car: no restart");
+        assert_eq!(j.stem().unwrap(), a);
+        assert!(j.own.len() >= n, "the own log was kept");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1, "one folder only");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_log_started_without_a_car_takes_the_car_later() {
+        let root = tmp("nocar");
+        let mut j = Journal::new(root.clone());
+        let mut f = FakeSource::new();
+        let st = drive_with(&mut j, &mut f, 10, 100.0, 4_100_000_000, false, None);
+        assert!(st[0], "the log starts while spectating");
+        let a = j.stem().unwrap().to_string();
+        let st = drive_with(&mut j, &mut f, 10, 105.0, 4_100_005_000, true, None);
+        assert!(!st.iter().any(|x| *x), "getting into the car is no restart");
+        assert_eq!(j.stem().unwrap(), a);
+        assert_eq!(j.key.as_ref().unwrap().vehicle, "Car #13", "the car is now known");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_real_car_change_starts_over_and_coming_back_reopens() {
+        let root = tmp("carchg");
+        let mut j = Journal::new(root.clone());
+        let mut f = FakeSource::new();
+        drive_with(&mut j, &mut f, 20, 100.0, 4_200_000_000, true, None);
+        let a = j.stem().unwrap().to_string();
+        let st = drive_with(&mut j, &mut f, 10, 110.0, 4_200_010_000, true, Some("Ferrari 296 LMGT3 #55"));
+        assert!(st[0], "another car: a new log");
+        let b = j.stem().unwrap().to_string();
+        assert_ne!(a, b);
+        let st = drive_with(&mut j, &mut f, 10, 115.0, 4_200_015_000, true, None);
+        assert!(st[0], "back to the first car: a fresh catch-up…");
+        assert_eq!(j.stem().unwrap(), a, "…from the first car's log, reopened");
+        // a restart (clock back) is always a new log, even for the same key
+        let st = drive_with(&mut j, &mut f, 4, 10.0, 4_200_100_000, true, None);
+        assert!(st[0]);
+        assert!(j.stem().unwrap() != a && j.stem().unwrap() != b, "restart: a new folder");
         let _ = fs::remove_dir_all(&root);
     }
 
