@@ -260,7 +260,7 @@ body.phone .strat{left:8px;right:8px;width:auto}
 <script>
 'use strict';
 // ARION Pit Wall dashboard. Protocol: PROTOCOL.md in arion-pitwall-agent (version 1; comparison frames since v0.1.15).
-const VERSION='0.1.27';
+const VERSION='0.1.28';
 // v0.1.24: the map's track colour (light by default; «Dark» remembered per browser). Here, before any panel is drawn.
 let TRK='light';try{if(localStorage.getItem('pw.track')==='dark')TRK='dark'}catch{}
 // the button reads «Light» / «Dark»; in a narrow map panel just ◐ / ◑ (the title bar stays one line), named in its tooltip
@@ -1237,7 +1237,11 @@ function classPos(){const j=S.slow;if(!j||!j.grid)return CPOS;if(j===CPOS_SRC)re
 // accelerating down; left/right in the car's direction (a right-hander moves the dot right). LMU, as TinyPedal reads it:
 // z > 0 under braking, x > 0 towards the car's left → screen right = G_SIDE·x/g, up = z/g. Peaks for the session; a knock
 // (over 5 g) is not a peak. To be confirmed in LMU: a right-hander moves the dot right (else flip G_SIDE).
-const G0=9.80665,G_SIDE=-1,G_FULL=2.5,G_SECS=3;
+// v0.1.28 (George, 1 Dec): both axes now show the force the driver feels. Braking up, accelerating down (as before);
+// a right-hander pushes you to the left, so the dot goes LEFT (was right: up/down felt, left/right turn direction
+// mixed two conventions). In a right-hander the car accelerates to its right (LMU x < 0) and the driver is pushed
+// left; screen x = G_SIDE·x/g, so G_SIDE = +1 puts the dot left.
+const G0=9.80665,G_SIDE=1,G_FULL=2.5,G_SECS=3;
 function gOf(f){return f&&typeof f.ax==='number'&&isFinite(f.ax)&&isFinite(f.az)?{x:G_SIDE*f.ax/G0,y:f.az/G0}:null}
 function gTake(f){const v=gOf(f);if(!v||Math.hypot(v.x,v.y)>5)return;const P=S.gPk||(S.gPk={up:0,down:0,left:0,right:0});
   P.up=Math.max(P.up,v.y);P.down=Math.max(P.down,-v.y);P.right=Math.max(P.right,v.x);P.left=Math.max(P.left,-v.x)}
