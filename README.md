@@ -135,6 +135,10 @@ for a few, the file-level MPL-2.0; all are listed with their notices in [THIRD-P
 the MIT License; those licences still apply to those copies. The code has only ever had one contributor: no external pull
 requests or contributions were merged, so nothing had to be removed or rewritten.
 
+**Car makers' logos.** The built-in dashboard (from v0.1.33) shows car makers' logos from Simple Icons (CC0 1.0) and the
+vehiclespecs.io brand-logos collection; each logo is its owner's trademark, used only to name the car's make. ARION has no
+connection with these companies.
+
 **Names and content.** The ARION name, logo and wordmark (`assets/arion.ico`, `assets/icon64.rgba`, `assets/wordmark.rgba` and the wordmark in
 `assets/dashboard.html`), and the team's content (texts, photos, liveries,
 results), are not covered by the licence; they belong to the ARION team, all rights reserved, and may not be used
