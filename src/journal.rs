@@ -249,6 +249,8 @@ pub struct Journal {
     dirty: bool,
     rivals_at: Instant,
     pub tried_reopen: bool,
+    /// v0.1.36: the track's map message (`"t": "track"`), sent after the catch-up to every page that connects
+    pub track_msg: Option<String>,
 }
 
 /// Folder name, as the lap recordings used before: `<unix seconds>_<track>_s<type>`.
@@ -262,7 +264,7 @@ impl Journal {
         Journal {
             root, dir: None, stem: None, key: None, start_wall: 0, track: String::new(), kind: -1, last_now: 0.0, seq: 0,
             own: Vec::new(), own_last: None, sess: Map::new(), car: Map::new(), pit_total: None, rivals: HashMap::new(),
-            sec_b: [Vec::new(), Vec::new()], cur_s: HashMap::new(), dirty: false, rivals_at: Instant::now(), tried_reopen: false,
+            sec_b: [Vec::new(), Vec::new()], cur_s: HashMap::new(), dirty: false, rivals_at: Instant::now(), tried_reopen: false, track_msg: None,
         }
     }
 
@@ -466,9 +468,14 @@ impl Journal {
         // the driver's car: contact and settings (bias compared at 0.001, as float noise isn't a change)
         let ca = &j["car"];
         let mut c = Map::new();
-        for k in ["impactET", "impact", "tc", "tcCut", "tcSlip", "abs", "map"] {
+        // v0.1.35: brake migration, anti-roll bars (with their max: 0 = not on this car) and regen too, so a reload's
+        // Events have them (regen compared at 0.5 kW: the dashboard shows whole kW)
+        for k in ["impactET", "impact", "tc", "tcCut", "tcSlip", "abs", "map", "mig", "migMax", "arbF", "arbFMax", "arbR", "arbRMax"] {
             put(&mut c, &self.car, k, ca[k].clone(), &eq);
         }
+        put(&mut c, &self.car, "regen", ca["regen"].clone(), &|a, b| {
+            (a.as_f64().unwrap_or(0.0) - b.as_f64().unwrap_or(0.0)).abs() < 0.5
+        });
         put(&mut c, &self.car, "rearBias", ca["rearBias"].clone(), &|a, b| {
             (a.as_f64().unwrap_or(0.0) - b.as_f64().unwrap_or(0.0)).abs() < 0.001
         });
@@ -580,7 +587,7 @@ impl Journal {
                 m["secB"] = json!(self.sec_b);
             }
             m.to_string()
-        }).collect()
+        }).chain(self.track_msg.clone()).collect()
     }
 
     /// Bytes of the session's files so far (own log, rivals).

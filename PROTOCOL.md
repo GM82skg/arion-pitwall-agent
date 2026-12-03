@@ -72,6 +72,18 @@ After each corner of the reference: `n`, `lap`, `dt` (s lost (+) or gained (−)
 corner's end), `brake_m` (− = braked earlier than the reference), `vmin` and `vexit` (km/h against the reference),
 `abs`, `lock`, `rev`.
 
+## Track map (JSON, `"t": "track"`, since v0.1.36)
+
+The track's outline from one clean lap of the driver's own car (TinyPedal's method): from the line to the line, no pit
+visit, no jump over 100 m between two readings, not invalidated by LMU. Saved on the driver's PC (`tracks\<track>_<lap
+length m>.json` in the app's folder; a point every 5 m) and from then on sent at once. Sent after the session catch-up to every
+page that connects, and to every page when it is first recorded:
+`{"t":"track","v":1,"track":name as in the session,"len":lap length (m),"sectors":[S1 end, S2 end] (m into the lap),
+"pts":[[x, z, distance into the lap, height], …]}` (metres, LMU's own axes and distance; at most 1500 points). The sector
+lines are where LMU measures them: the car's position at the times LMU gives for sector 1 and 2 (`mCurSector1`,
+`mCurSector2`, from `mLapStartET`), so LMU's own sector numbering (`mSector`: 1 = S1, 2 = S2, 0 = S3) plays no part.
+Readers that don't know `track` ignore it.
+
 ## Slow message (JSON, `"t": "slow"`)
 
 `session` (track, type, time, phase, flags, air/track temperature, rain, wetness min/avg/max, grip, clouds; `sectorFlags` is LMU's `mSectorFlag` as sent: 1 = local yellow in that sector,
@@ -84,6 +96,22 @@ virtual energy, front and rear tyre compound names `tyreF`/`tyreR`; since v0.1.2
 `tyreWear` (tyre life 0–1) and `tyreCI` (the compound's index in that car's tyre list); since v0.1.26 `pens`, the
 penalties still to serve, oldest first, in LMU's words from its results stream ("Drive Thru", "Stop/Go", …; "Penalty" when
 the type is unknown), always as many as LMU's count `penalties`).
+
+Since v0.1.35 (TinyPedal as the baseline for LMU's data):
+- `session`: `tlMax`, the track-limit points that bring a penalty (null when the session has no track limits);
+  `timeScale`, the session's time scale (1 = real time), measured from how fast LMU's time of day moves against the
+  session clock over at least 5 s (null until measured).
+- `car`: `mig`/`migMax` brake migration level and its max, `arbF`/`arbFMax` and `arbR`/`arbRMax` front and rear
+  anti-roll bar (a max of 0 = not on this car; migration as a % = (1 − mig ÷ migMax) × 2.5, TinyPedal's reading),
+  `regen` (kW), `motor` (0 n/a, 1 off, 2 drain, 3 regen), `battery` (0–1, LMU's `mBatteryChargeFraction`), `motorT`
+  and `motorWaterT` (°C), `lc` lift-and-coast progress (0–1), `limiter` and `lights` (true/false), `water` and `oil`
+  engine temperatures (°C), `tl` your track-limit points now (null when the session has none); each wheel also has
+  `inner`, the tyre's inner-layer temperature (inside / middle / outside, °C).
+- `grid`, per car: `finish` (0 none, 1 finished, 2 DNF, 3 DQ), `qual` (qualifying position), `lapsNow` (laps done:
+  the higher of timing's count and telemetry's, which updates sooner at the line; `laps` stays timing's count, used to
+  record each lap with its time), `inc` ([incidents with a car, with something fixed]) and `tlp` (track-limit points,
+  null until a warning), both from LMU's results stream. `pitState` (sent since v0.1.24): 0 none, 1 requested,
+  2 entering, 3 stopped, 4 exiting.
 SteamIDs are never sent.
 
 ## Session catch-up (JSON, `"t": "hist"`, since v0.1.29)
@@ -98,11 +126,13 @@ Part 0 also has `track`, `type` (LMU's session type), `start` (wall clock ms whe
 (two lists of lap distances, m, where cars completed sector 1 and 2; up to 60 each). A page collects the parts of one
 `sid` and replays the steps in order, each at `start + w`; slow messages arriving meanwhile wait until it's done.
 An empty `steps` list means the session has just started: the page starts its history over.
+Since v0.1.36 the catch-up is followed by the track map message (`"t": "track"`) when there is one for this track.
 
 A step is either an object (the driver's own car and the session) or an array (another car):
 - `{"w": ms since start, "e": session clock (s), "g": [car], "s": {…}, "c": {…}, "pt": s}`; only what changed is there.
   `s` holds the session's `yellow`, `sectorFlags`, `rain`, `track_temp`, `start`; `c` the car's `impactET`, `impact`,
-  `tc`, `tcCut`, `tcSlip`, `abs`, `rearBias`, `map`; `pt` the pit stop estimate (s) when the driver's stop count changed.
+  `tc`, `tcCut`, `tcSlip`, `abs`, `rearBias`, `map` (since v0.1.35 also `mig`, `migMax`, `arbF`, `arbFMax`, `arbR`,
+  `arbRMax`, `regen`); `pt` the pit stop estimate (s) when the driver's stop count changed.
 - `[w, e, car]` for another car: its first entry, then its pit stops, penalties and driver swaps, its laps holding its best
   lap and best sectors, and its latest 10 laps.
 

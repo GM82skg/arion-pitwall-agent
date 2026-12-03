@@ -64,6 +64,11 @@ fn fake_profile(f: f64, w: f64) -> f64 {
     let bump = |c: f64| (-((f - c) / w).powi(2)).exp();
     1.0 - 0.55 * bump(0.25) - 0.45 * bump(0.75)
 }
+/// v0.1.36: car 8 stands still from 3:20 to 3:35 of every 6 minutes (with --fake-penalties and in demo mode)
+pub fn fake_stopped(t: f64) -> bool {
+    (200.0..215.0).contains(&(t % 360.0))
+}
+
 /// Track shape: an oval whose two ends are the two corners.
 pub fn fake_pos(d: f64) -> (f64, f64) {
     let a = d / FAKE_LAP * std::f64::consts::TAU - std::f64::consts::FRAC_PI_2;
@@ -94,10 +99,13 @@ impl FakeSource {
     fn advance(&mut self, et0: f64, dt: f64) {
         let steps = (dt / 0.02).ceil().max(1.0) as usize;
         let h = dt / steps as f64;
+        let pens = self.pens;
         for (i, c) in self.cars.iter_mut().enumerate() {
             let (vmax, w) = fake_car_spec(i);
             for k in 0..steps {
                 let t = et0 + h * (k as f64 + 1.0);
+                // v0.1.36: with penalties on (tests, demo), car 8 stops on track for 15 s every 6 minutes (from 3:20)
+                if pens && i == 7 && fake_stopped(t) { c.v = 0.0; c.brake = 1.0; c.throttle = 0.0; continue }
                 // look 40 m ahead: brake if the target there is lower, otherwise accelerate
                 let ahead = vmax * fake_profile(((c.d + 40.0) % FAKE_LAP) / FAKE_LAP, w);
                 let target = ahead.min(vmax * fake_profile(c.d / FAKE_LAP, w));
@@ -163,6 +171,10 @@ impl FakeSource {
         si.mNumVehicles = 8;
         si.mTrackGripLevel = 3;
         si.mGameMode = 2;
+        // v0.1.35: track limits: 2 steps make a point, 8 steps (4 points) a penalty; LMU's clock at 14:00, 4× time
+        si.mTrackLimitsStepsPerPoint = 2;
+        si.mTrackLimitsStepsPerPenalty = 8;
+        si.mTimeOfDay = (14.0 * 3600.0 + et * 4.0) as f32;
         // places: by laps and distance
         let mut order: Vec<usize> = (0..8).collect();
         order.sort_by(|&a, &b| {
@@ -197,6 +209,10 @@ impl FakeSource {
             v.mControl = if i == 3 { 0 } else if i % 2 == 0 { 2 } else { 1 }; // you, remote players, AI
             v.mTimeBehindLeader = (lead - (c.laps as f64 * FAKE_LAP + c.d)) / 45.0;
             v.mFuelFraction = (230.0 - (c.laps as f64 * 9.0) % 200.0) as u8;
+            // v0.1.35: qualifying position (the reverse of the car order) and finish status (none yet)
+            v.mQualification = 8 - i as i32;
+            // v0.1.36: LMU's sector number, with its numbering: 1 = S1, 2 = S2, 0 = S3 (lines at a third and two thirds)
+            v.mSector = if c.d < FAKE_LAP / 3.0 { 1 } else if c.d < FAKE_LAP * 2.0 / 3.0 { 2 } else { 0 };
             // every car also has a telemetry slot (positions there are fresher; offset 0.5 m so tests can tell)
             let t = &mut o.telemetry.telemInfo[i];
             t.mID = i as i32 + 1;
@@ -205,6 +221,8 @@ impl FakeSource {
             t.mLapNumber = c.laps as i32;
             t.mPos.x = x + if i == 3 { 0.0 } else { 0.5 };
             t.mPos.z = z;
+            // v0.1.36: a gentle hill (up to 4 m) for the map's height
+            t.mPos.y = 4.0 * (c.d / FAKE_LAP * std::f64::consts::TAU).sin();
             t.mLocalVel.z = -c.v;
             t.mUnfilteredThrottle = c.throttle as f32 as f64;
             t.mUnfilteredBrake = c.brake;
@@ -246,7 +264,27 @@ impl FakeSource {
                     lines += &format!("<Penalty et=\"{:.1}\">{name} served a {kind} penalty</Penalty>\n", c0 + off);
                 }
             }
+            // v0.1.35: incidents and track limits in the same stream (the format TinyPedal reads): car 2 touches car 5 at
+            // 0:40 and the wall at 1:40; car 7 gets a track-limits warning at 2:10 (1.5 points) and «No Further Action» at 2:40
+            if (40.0..43.0).contains(&cyc) {
+                lines += &format!("<Incident et=\"{:.1}\">Driver 2(Car #11) reported contact (0.30) with another vehicle Driver 5(Car #14)</Incident>\n", c0 + 40.0);
+            }
+            if (100.0..103.0).contains(&cyc) {
+                lines += &format!("<Incident et=\"{:.1}\">Driver 2(Car #11) reported contact (0.71) with Immovable</Incident>\n", c0 + 100.0);
+            }
+            if (130.0..133.0).contains(&cyc) {
+                lines += &format!("<TrackLimits et=\"{:.1}\" Driver=\"Driver 7\" ID=\"7\" CurrentPoints=\"1.5\" Resolution=\"Points Awarded\">Driver 7</TrackLimits>\n", c0 + 130.0);
+            }
+            if (160.0..163.0).contains(&cyc) {
+                lines += &format!("<TrackLimits et=\"{:.1}\" Driver=\"Driver 7\" ID=\"7\" CurrentPoints=\"1.5\" Resolution=\"No Further Action\">Driver 7</TrackLimits>\n", c0 + 160.0);
+            }
             put(&mut o.scoring.scoringStream, &lines);
+            // v0.1.36: car 8 stopped → LMU's local yellow for its sector (value 0 = S1, as the dashboard reads it)
+            if fake_stopped(et) {
+                let d = self.cars[7].d;
+                let k = if d < FAKE_LAP / 3.0 { 0 } else if d < FAKE_LAP * 2.0 / 3.0 { 1 } else { 2 };
+                o.scoring.scoringInfo.mSectorFlag[k] = 1;
+            }
         }
         // the player: car 4, with full telemetry
         let c = self.cars[3].clone();
@@ -268,6 +306,23 @@ impl FakeSource {
         v.mTCSlip = 4;
         v.mABS = 4;
         v.mMotorMap = 2;
+        // v0.1.35: brake migration 3 of 10, anti-roll bars 4 / 5 of 8, regen 200 kW, battery, motor drain on
+        // throttle and regen under braking, lift and coast before the corners, limiter in the pits, engine temperatures
+        v.mMigration = 3;
+        v.mMigrationMax = 10;
+        v.mFrontAntiSway = 4;
+        v.mFrontAntiSwayMax = 8;
+        v.mRearAntiSway = 5;
+        v.mRearAntiSwayMax = 8;
+        v.mRegen = 200.0;
+        v.mBatteryChargeFraction = 0.55 + 0.2 * (c.d / FAKE_LAP * std::f64::consts::TAU).sin();
+        v.mElectricBoostMotorState = if braking { 3 } else if c.throttle >= 1.0 { 2 } else { 1 };
+        v.mElectricBoostMotorTemperature = 61.0;
+        v.mElectricBoostWaterTemperature = 48.0;
+        v.mLiftAndCoastProgress = if !braking && c.throttle < 1.0 { 160 } else { 0 };
+        v.mEngineWaterTemp = 88.5;
+        v.mEngineOilTemp = 101.2;
+        v.mTrackLimitsSteps = 3;
         // v0.1.28: acceleration in the car's axes, as LMU sends it (TinyPedal's reading): z > 0 braking, x > 0 to the
         // car's left. Along the track: the same −14 / +7 m/s² the fake car drives with. Across: v² × the oval's
         // curvature; the car laps the oval anticlockwise on the map, so every corner is a left-hander (x > 0).
@@ -294,6 +349,10 @@ impl FakeSource {
             if on(120.0) { v.mABS = 5 }
             if on(75.0) { v.mRearBrakeBias = 0.454 }
             if (210.0..300.0).contains(&cyc) { v.mMotorMap = 1 }
+            // v0.1.35: migration 3 → 4 at 2:15, front anti-roll bar 4 → 5 at 2:45, regen 200 → 180 kW at 1:45; back at 3:00
+            if on(135.0) { v.mMigration = 4 }
+            if on(165.0) { v.mFrontAntiSway = 5 }
+            if on(105.0) { v.mRegen = 180.0 }
         }
         for (k, w) in v.mWheels.iter_mut().enumerate() {
             w.mStaticUndeflectedRadius = 34;
@@ -301,6 +360,7 @@ impl FakeSource {
             w.mBrakePressure = if braking { if k < 2 { 0.9 * 0.542 } else { 0.9 * 0.458 } } else { 0.0 };
             w.mTemperature = [361.0, 363.0, 362.0];
             w.mTireCarcassTemperature = 360.0;
+            w.mTireInnerLayerTemperature = [358.0, 360.0, 359.0];
             w.mPressure = 171.0;
             w.mWear = 0.82;
             w.mBrakeTemp = 700.0;
@@ -373,5 +433,24 @@ mod demo_tests {
         assert!(xs.iter().cloned().fold(0.0, f64::max) > 15.0, "over 1.5 g across at the corners");
         assert!(zs.iter().any(|&z| z > 10.0) && zs.iter().any(|&z| z < -5.0), "braking (z > 0) and accelerating (z < 0)");
         assert_eq!(crate::protocol::slow_json(&o).unwrap()["car"]["tc"], 3, "without --fake-settings nothing changes");
+    }
+    #[test]
+    fn v0135_new_settings_change_and_stream_lines() {
+        let mut f = FakeSource::with_speed(1.0);
+        f.sets = true;
+        f.pens = true;
+        // (game time, migration, front ARB, regen kW)
+        for (t, mig, arbf, regen) in [(10.0, 3, 4, 200.0), (106.0, 3, 4, 180.0), (136.0, 4, 4, 180.0), (166.0, 4, 5, 180.0), (181.0, 3, 4, 200.0)] {
+            let o = f.step(t - f.clock);
+            let c = &crate::protocol::slow_json(&o).unwrap()["car"];
+            assert_eq!((c["mig"].as_u64(), c["arbF"].as_u64(), c["regen"].as_f64()), (Some(mig), Some(arbf), Some(regen)), "at {t} s");
+        }
+        // the stream: an incident at 0:40 (next 6-minute cycle: 6:40), a track-limits warning at 2:10
+        let mut p = crate::penalties::Penalties::new();
+        let mut g = FakeSource::with_speed(1.0);
+        g.pens = true;
+        for _ in 0..1700 { let o = g.step(0.1); p.observe(&o) }
+        assert_eq!(p.incidents("Driver 2"), [1, 1], "a car at 0:40, the wall at 1:40");
+        assert_eq!(p.cut_points("Driver 7"), Some(1.5));
     }
 }

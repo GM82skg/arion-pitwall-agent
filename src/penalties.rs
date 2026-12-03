@@ -8,6 +8,11 @@
 //! session. LMU's count stays in charge: if we missed a line (the app started mid-race, a name differs), the list is
 //! trimmed (oldest first, as they are served in order) or filled with «Penalty» (type unknown) to match the count.
 //! Raw `<Penalty` lines go to `penalties.log` in the app's folder, so the real format can be checked.
+//!
+//! v0.1.35 (TinyPedal as baseline): the same stream also tells incidents and track limits, for every car:
+//!   `<Incident …>NAME(…) reported contact (0.42) with another vehicle …` → contact with a car, else with something fixed
+//!   `<TrackLimits … Driver="NAME" … CurrentPoints="1.5" …>…` → one warning, the car's points now; «No Further Action»
+//!   lines are not counted. These lines go to the same log (so their real format can be checked too).
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -28,6 +33,10 @@ pub struct Penalties {
     seen: HashSet<String>,
     open: HashMap<String, Vec<String>>,
     last_stream: Vec<u8>,
+    /// v0.1.35: per driver, incidents [with a car, with something fixed]
+    inc: HashMap<String, [u32; 2]>,
+    /// v0.1.35: per driver, track-limit warnings and points now
+    cuts: HashMap<String, (u32, f64)>,
     session: Option<(i32, f64)>,
     log: Option<PathBuf>,
 }
@@ -65,11 +74,14 @@ impl Penalties {
         }
     }
 
-    /// One `<Penalty` line, handled once per session.
+    /// One line of the stream, handled once per session.
     pub fn line(&mut self, line: &str) {
         let line = line.trim();
-        if !line.starts_with("<Penalty") || !self.seen.insert(line.to_string()) { return }
+        let kind = if line.starts_with("<Penalty") { 0 } else if line.starts_with("<Incident") { 1 } else if line.starts_with("<TrackLimits") { 2 } else { return };
+        if !self.seen.insert(line.to_string()) { return }
         self.note(line);
+        if kind == 1 { return self.incident(line) }
+        if kind == 2 { return self.track_limits(line) }
         if let (Some(d), Some(p)) = (attr(line, "Driver"), attr(line, "Penalty")) {
             if !d.is_empty() && !p.is_empty() { self.open.entry(d).or_default().push(p) }
             return;
@@ -86,11 +98,37 @@ impl Penalties {
         }
     }
 
+    /// `<Incident …>NAME(…) …`: the name between the first '>' and the next '('
+    fn incident(&mut self, line: &str) {
+        let Some(a) = line.find('>') else { return };
+        let Some(b) = line[a + 1..].find('(').map(|x| x + a + 1) else { return };
+        let name = unescape(line[a + 1..b].trim());
+        if name.is_empty() { return }
+        let e = self.inc.entry(name).or_default();
+        if line.contains("with another vehicle") { e[0] += 1 } else { e[1] += 1 }
+    }
+    /// `<TrackLimits … Driver="NAME" … CurrentPoints="…">`: one warning (not «No Further Action»), points now
+    fn track_limits(&mut self, line: &str) {
+        if line.contains("No Further Action") { return }
+        let Some(d) = attr(line, "Driver").filter(|d| !d.is_empty()) else { return };
+        let e = self.cuts.entry(d).or_insert((0, 0.0));
+        e.0 += 1;
+        if let Some(p) = attr(line, "CurrentPoints").and_then(|x| x.trim().parse::<f64>().ok()) { e.1 = p }
+    }
+    /// v0.1.35: this driver's incidents this session: [with a car, with something fixed]
+    pub fn incidents(&self, name: &str) -> [u32; 2] {
+        self.inc.get(name).copied().unwrap_or_default()
+    }
+    /// v0.1.35: this driver's track-limit points now (None when no warning has been seen)
+    pub fn cut_points(&self, name: &str) -> Option<f64> {
+        self.cuts.get(name).map(|c| c.1)
+    }
+
     /// Look at the newest data: a new session starts afresh; new stream lines are read; each car's list follows its count.
     pub fn observe(&mut self, o: &LMUObjectOut) {
         let si = cp(o.scoring.scoringInfo);
         let (sess, et) = (cp(si.mSession), cp(si.mCurrentET));
-        if let Some((s, t)) = self.session { if s != sess || et + 1.0 < t { self.seen.clear(); self.open.clear(); self.last_stream.clear(); } }
+        if let Some((s, t)) = self.session { if s != sess || et + 1.0 < t { self.seen.clear(); self.open.clear(); self.last_stream.clear(); self.inc.clear(); self.cuts.clear(); } }
         self.session = Some((sess, et));
         let st = &o.scoring.scoringStream;
         let end = st.iter().position(|&b| b == 0).unwrap_or(st.len());
@@ -123,6 +161,23 @@ impl Penalties {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn incidents_and_track_limits_like_tinypedal() {
+        let mut p = Penalties::new();
+        p.line(r#"<Incident et="100.2">M Rossi(Ferrari 499P #51) reported contact (0.31) with another vehicle J Doe(Porsche #6)</Incident>"#);
+        p.line(r#"<Incident et="120.0">M Rossi(Ferrari 499P #51) reported contact (0.82) with Immovable</Incident>"#);
+        p.line(r#"<Incident et="120.0">M Rossi(Ferrari 499P #51) reported contact (0.82) with Immovable</Incident>"#);
+        assert_eq!(p.incidents("M Rossi"), [1, 1], "a car, a wall; the same line twice counts once");
+        assert_eq!(p.incidents("J Doe"), [0, 0], "only the driver who reports it");
+        p.line(r#"<TrackLimits et="130.0" Driver="J Doe" ID="6" Lap="4" Points="1" CurrentPoints="1.0" Resolution="Points Awarded">J Doe</TrackLimits>"#);
+        p.line(r#"<TrackLimits et="140.0" Driver="J Doe" ID="6" Lap="5" CurrentPoints="2.5" Resolution="Points Awarded">J Doe</TrackLimits>"#);
+        p.line(r#"<TrackLimits et="150.0" Driver="J Doe" ID="6" Lap="5" CurrentPoints="2.5" Resolution="No Further Action">J Doe</TrackLimits>"#);
+        assert_eq!(p.cut_points("J Doe"), Some(2.5));
+        assert_eq!(p.cuts["J Doe"].0, 2, "«No Further Action» isn't a warning");
+        assert_eq!(p.cut_points("M Rossi"), None);
+        p.line(r#"<Penalty Driver="M Rossi" Penalty="Drive Thru">M Rossi received a Drive Thru</Penalty>"#);
+        assert_eq!(p.of("M Rossi"), vec!["Drive Thru"], "penalties still work alongside");
+    }
     #[test]
     fn issued_and_served_by_type() {
         let mut p = Penalties::new();

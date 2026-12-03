@@ -47,6 +47,14 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
   When a dashboard is reloaded, or a coach opens it later, it gets the session so far from this log, so Events and the
   laps table are still there. A new track, session type, server or car, or a session restart, starts a new log.
   About 0.2 MB for a 24-hour race; logs older than 30 days are deleted automatically. Not uploaded anywhere.
+- Since v0.1.36 the app keeps the map of each track you drive (folder `ARION Pit Wall\tracks` in your AppData): the
+  outline of your first clean lap there, a point every 5 m, and where its sector lines are. Every dashboard then shows the
+  whole track from the start of a session. A few tens of KB per track; not uploaded anywhere. `flags.log` in the same
+  folder notes each local yellow with the cars that were slow at that moment (car number, distance, speed, sector; no
+  names), at most 1 MB, to confirm which of LMU's flag values belongs to which sector.
+- `penalties.log` in the app's folder keeps LMU's own penalty, incident and track-limits lines as the game writes them
+  (drivers' names as shown in the game; since v0.1.35 also incidents and track limits), at most 1 MB, so their format can
+  be checked. Not uploaded anywhere.
 - No SteamID, no IP address, no game files are stored by ARION. As with any direct connection, your PC and the
   coach's PC see each other's internet address while connected.
 
@@ -95,6 +103,15 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 εκεί το session ως τώρα, οπότε τα Events και ο πίνακας γύρων δεν χάνονται. Άλλη πίστα, άλλο είδος session, άλλος server ή
 άλλο αυτοκίνητο, ή restart του session, ξεκινούν νέο αρχείο. Περίπου 0,2 MB για αγώνα 24 ωρών· όσα είναι παλαιότερα από 30
 ημέρες σβήνονται αυτόματα. Δεν ανεβαίνουν πουθενά.
+Από την v0.1.36 η εφαρμογή κρατά τον χάρτη κάθε πίστας που οδηγείς (φάκελος `ARION Pit Wall\tracks` στο AppData): το
+περίγραμμα του πρώτου καθαρού γύρου σου εκεί, ένα σημείο ανά 5 μέτρα, και πού είναι οι γραμμές των τομέων. Έτσι κάθε
+dashboard δείχνει όλη την πίστα από την αρχή του session. Λίγες δεκάδες KB ανά πίστα· δεν ανεβαίνει πουθενά. Το
+`flags.log` στον ίδιο φάκελο σημειώνει κάθε τοπική κίτρινη σημαία με τα αυτοκίνητα που ήταν αργά εκείνη τη στιγμή (αριθμός
+αυτοκινήτου, απόσταση, ταχύτητα, τομέας· χωρίς ονόματα), έως 1 MB, για να επιβεβαιωθεί ποια τιμή σημαίας του LMU αντιστοιχεί
+σε ποιον τομέα.
+Το `penalties.log` στον φάκελο της εφαρμογής κρατά τις γραμμές του LMU για ποινές, incidents και track limits όπως τις
+γράφει το παιχνίδι (ονόματα οδηγών όπως φαίνονται στο παιχνίδι· incidents και track limits από την v0.1.35), έως 1 MB,
+ώστε να ελέγχεται η μορφή τους. Δεν ανεβαίνει πουθενά.
 
 **Άνοιγμα του dashboard μου**: δείχνει το δικό σου αυτοκίνητο σε αυτόν τον υπολογιστή (χάρτης, πεντάλ, ελαστικά,
 κίνηση) στον browser — π.χ. σε δεύτερη οθόνη. Λειτουργεί μόνο σε αυτόν τον υπολογιστή, χωρίς σύνδεση λογαριασμού, και
@@ -106,14 +123,17 @@ second monitor. It works only on this PC, needs no login, and doesn't use one of
 ---
 
 ## For developers
-- `cargo test`: LMU's memory layout checked field by field, the protocol, the fake source, penalties, updates, report.
+- `cargo test`: LMU's memory layout checked field by field, the protocol, the fake source, penalties, the track map
+  recorder and the flags log, updates, report.
 - `tests/e2e/*.py`: the app ⇄ a stand-in database (`mock_db.py`) ⇄ headless Chrome coaches and the dashboard, plus
   `update_e2e.py` against a stand-in for GitHub, and layout audits (`overlap_audit.py`, `fit_audit.py`).
 - Command line (tests and demos): `--key arion_tk_… --fake` streams a fake car (`--fake-speed 10`, `--fake-penalties`,
-  `--fake-settings`); `--update` and `--check-updates` do what the window's «Update now» and the tray's «Check for
+  `--fake-settings`; with `--fake-penalties` car 8 also stops for 15 s every 6 minutes under a local yellow); `--update` and `--check-updates` do what the window's «Update now» and the tray's «Check for
   updates» do.
-- `PROTOCOL.md`: exactly what is sent (session catch-up `hist` since v0.1.29; car frame with acceleration since v0.1.28; TC1/TC2/TC3 since v0.1.27).
-  `THIRD-PARTY.md`: third-party notices. `assets/dashboard.html` is the pit wall dashboard built in for «My dashboard».
+- `PROTOCOL.md`: exactly what is sent (since v0.1.36 the track map `track`; since v0.1.35 brake migration, anti-roll bars, regen, hybrid and engine values,
+  inner-layer tyre temperatures, track limits, time scale, and per car finish status, qualifying position, incidents and
+  track-limit points; session catch-up `hist` since v0.1.29; car frame with acceleration since v0.1.28; TC1/TC2/TC3 since v0.1.27).
+  `THIRD-PARTY.md`: third-party notices. `assets/dashboard.html` is the pit wall dashboard built in for «My dashboard» (v0.1.36 carries dashboard v0.1.33).
 - Releases: push a tag `vX.Y.Z`; GitHub builds, tests and publishes the exe with its SHA-256.
 
 ## Licensing & project status
@@ -130,6 +150,12 @@ other projects.
 
 **No GPL code.** The driver app uses open-source libraries under permissive licences (MIT, Apache-2.0 and similar) and,
 for a few, the file-level MPL-2.0; all are listed with their notices in [THIRD-PARTY.md](./THIRD-PARTY.md). None is used under the GPL (checked 30 November 2026).
+
+**TinyPedal as the reference.** Since v0.1.35, how LMU's data is read follows TinyPedal
+(https://github.com/TinyPedal/TinyPedal, GPL v3): what LMU's fields mean, LMU's quirks, and readings such as brake
+migration as a % and the incident and track-limits lines of LMU's results stream, and (v0.1.36) the track map from one
+clean lap and the «slow car under a yellow» rule. These are facts about the game's
+data; ARION's code is its own, and no TinyPedal code is copied into it.
 
 **Earlier licences.** Release v0.1.29 was published under the GNU GPL v3 or later and releases up to v0.1.28 under
 the MIT License; those licences still apply to those copies. The code has only ever had one contributor: no external pull

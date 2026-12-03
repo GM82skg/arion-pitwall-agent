@@ -67,6 +67,12 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
         let mut pens = crate::penalties::Penalties::with_log(crate::keystore::dir().join("penalties.log"));
         // Phase 3a: live comparison against the class best (reference line, ghost, corner verdicts)
         let mut compare = crate::compare::Compare::new();
+        // v0.1.35: the session's time scale, measured from LMU's time of day
+        let mut tscale = protocol::TimeScale::default();
+        // v0.1.36: the track's map from one clean own lap (saved per track), and the log of local yellows
+        let mut trackrec = crate::track::TrackRecorder::new(Some(crate::keystore::dir().join("tracks")));
+        let mut flaglog = crate::track::FlagLog::new(Some(crate::keystore::dir().join("flags.log")));
+        let mut track_rev_sent = u32::MAX;
         let (mut ref_rev_sent, mut ref_sent_at) = (u16::MAX, Instant::now() - Duration::from_secs(60));
         let door_a = door_t.clone();
         while !stop_t.load(Ordering::Relaxed) {
@@ -79,6 +85,17 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
             let stem = journal_t.lock().unwrap().stem().map(|x| x.to_string());
             recorder.observe(&o, stem.as_deref());
             pens.observe(&o);
+            { let si = o.scoring.scoringInfo; tscale.update(si.mCurrentET, si.mTimeOfDay as f64); }
+            trackrec.observe(&o);
+            flaglog.observe(&o, trackrec.map.as_ref());
+            // a new or newly loaded map: into the catch-up (pages that connect later) and to every page watching now
+            let mut track_out: Option<String> = None;
+            if trackrec.rev != track_rev_sent {
+                track_rev_sent = trackrec.rev;
+                let m = trackrec.message();
+                journal_t.lock().unwrap().track_msg = m.clone();
+                track_out = m;
+            }
             let verdicts = compare.observe(&o);
             // car tab alerts (migration 59): one short message per event; errors are ignored (older database)
             if let Some((level, word)) = alerts.observe(&o) {
@@ -103,8 +120,12 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
                         for c in g.iter_mut() {
                             let name = c["name"].as_str().unwrap_or("").to_string();
                             c["pens"] = serde_json::json!(pens.of(&name));
+                            // v0.1.35: incidents [with a car, with something fixed] and track-limit points, from the stream
+                            c["inc"] = serde_json::json!(pens.incidents(&name));
+                            c["tlp"] = serde_json::json!(pens.cut_points(&name));
                         }
                     }
+                    j["session"]["timeScale"] = serde_json::json!(tscale.scale);
                     // v0.1.29: the session log; a new session → every page watching gets a fresh catch-up first
                     let mut jr = journal_t.lock().unwrap();
                     if jr.observe(&j, &o) {
@@ -124,6 +145,13 @@ pub async fn run(door: Arc<dyn Door>, mut source: Box<dyn Source>, status: Arc<M
             for t in &fresh {
                 local.send(crate::local::Msg::Slow(t.clone()));
                 hub_t.send_slow(t).await;
+            }
+            // v0.1.36: the track's map, when it is new (pages connecting later get it with the catch-up)
+            if let Some(t) = &track_out {
+                if fresh.is_empty() {
+                    local.send(crate::local::Msg::Slow(t.clone()));
+                    hub_t.send_slow(t).await;
+                }
             }
             if let Some(t) = &slow_out {
                 local.send(crate::local::Msg::Slow(t.clone()));
